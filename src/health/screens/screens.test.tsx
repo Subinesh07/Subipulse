@@ -99,10 +99,16 @@ describe('search', () => {
 });
 
 describe('train', () => {
-  it('shows plan days and opens a set logger for today', async () => {
+  it('shows all 7 plan days; Day 1 lists the PDF exercises and Day 7 is rest', async () => {
+    const user = userEvent.setup();
     renderAt('/health/train');
-    expect(await screen.findAllByRole('tab')).toHaveLength(7);
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs).toHaveLength(7);
+    await user.click(tabs[0]!);
     expect(screen.getByText(/2027 plan/)).toBeInTheDocument();
+    expect(screen.getByText('Dumbbell or barbell bench press')).toBeInTheDocument();
+    await user.click(tabs[6]!);
+    expect(screen.getAllByText(/Rest \/ relaxed walk/).length).toBeGreaterThan(0);
   });
 });
 
