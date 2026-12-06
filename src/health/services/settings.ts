@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import { db } from '../data/db';
+import { DEFAULT_TARGETS, type Targets } from '../domain/types';
+
+export interface Profile {
+  name: string;
+  heightCm: number | null;
+  preferences: string[];
+}
+
+export interface AiSettings {
+  geminiKey: string;
+  geminiModel: string;
+}
+
+export interface Reminders {
+  meals: boolean;
+  water: boolean;
+  sleep: boolean;
+  sleepTime: string; // HH:MM
+}
+
+export const DEFAULT_PROFILE: Profile = {
+  name: 'Subinesh',
+  heightCm: null,
+  preferences: ['No milk', '2 eggs daily', 'Hostel food', 'Indian dishes', 'Budget friendly', 'Homemade protein balls'],
+};
+/** Gemini model names change often — editable in Me → Photo AI. */
+export const DEFAULT_AI: AiSettings = { geminiKey: '', geminiModel: 'gemini-3.8-flash' };
+export const DEFAULT_REMINDERS: Reminders = { meals: false, water: false, sleep: false, sleepTime: '22:45' };
+
+async function get<T extends object>(key: string, fallback: T): Promise<T> {
+  const row = await db.settings.get(key);
+  return { ...fallback, ...((row?.value as Partial<T>) ?? {}) };
+}
+async function set(key: string, value: unknown) {
+  await db.settings.put({ key, value });
+}
+
+const targetsSchema = z.object({
+  kcal: z.number().min(1000).max(6000),
+  proteinMin: z.number().min(20).max(300),
+  proteinMax: z.number().min(20).max(350),
+  carbs: z.number().min(0).max(900),
+  fat: z.number().min(0).max(300),
+  waterMl: z.number().min(500).max(8000),
+  sleepMin: z.number().min(3).max(12),
+  sleepMax: z.number().min(3).max(14),
+  fiber: z.number().min(0).max(100),
+  sodiumMax: z.number().min(500).max(6000),
+  sugarMax: z.number().min(0).max(200),
+  satFatMax: z.number().min(0).max(100),
+  iron: z.number().min(0).max(100),
+  calcium: z.number().min(0).max(3000),
+  potassium: z.number().min(0).max(8000),
+  vitC: z.number().min(0).max(1000),
+  weightMin: z.number().min(30).max(200),
+  weightMax: z.number().min(30).max(200),
+}).refine((t) => t.proteinMax >= t.proteinMin && t.sleepMax >= t.sleepMin && t.weightMax >= t.weightMin, 'Max must be ≥ min');
+
+export const getTargets = () => get<Targets>('targets', DEFAULT_TARGETS);
+export async function setTargets(t: Targets) {
+  await set('targets', targetsSchema.parse(t));
+}
+
+export const getProfile = () => get<Profile>('profile', DEFAULT_PROFILE);
+export async function setProfile(p: Profile) {
+  const parsed = z.object({ name: z.string().trim().min(1).max(40), heightCm: z.number().min(100).max(250).nullable(), preferences: z.array(z.string().trim().min(1).max(40)).max(20) }).parse(p);
+  await set('profile', parsed);
+}
+
+export const getAi = () => get<AiSettings>('ai', DEFAULT_AI);
+export async function setAi(a: AiSettings) {
+  await set('ai', z.object({ geminiKey: z.string().trim().max(200), geminiModel: z.string().trim().min(1).max(80) }).parse(a));
+}
+
+export const getReminders = () => get<Reminders>('reminders', DEFAULT_REMINDERS);
+export async function setReminders(r: Reminders) {
+  await set('reminders', z.object({ meals: z.boolean(), water: z.boolean(), sleep: z.boolean(), sleepTime: z.string().regex(/^\d{2}:\d{2}$/) }).parse(r));
+}

@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ToastProvider } from '@/components/ui/Toast';
+import { resetDbForTests, db } from '../data/db';
+import { seedDefaults } from '../services/food';
+import { Launcher } from '@/app/Launcher';
+import { HealthShell } from './HealthShell';
+import { TodayPage } from './TodayPage';
+import { TrainPage } from './TrainPage';
+import { ProgressPage } from './ProgressPage';
+import { MePage } from './MePage';
+import { SearchPage } from './SearchPage';
+import { InsightsPage } from './InsightsPage';
+import { nextPos } from './RunPage';
+
+function renderAt(path: string) {
+  return render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/" element={<Launcher />} />
+          <Route path="/health" element={<HealthShell />}>
+            <Route index element={<TodayPage />} />
+            <Route path="train" element={<TrainPage />} />
+            <Route path="progress" element={<ProgressPage />} />
+            <Route path="me" element={<MePage />} />
+          </Route>
+          <Route path="/health/search" element={<SearchPage />} />
+          <Route path="/health/insights" element={<InsightsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+
+beforeEach(async () => {
+  resetDbForTests();
+  await seedDefaults();
+});
+
+describe('launcher', () => {
+  it('shows a 2×2 grid with Health live and three empty slots', async () => {
+    renderAt('/');
+    expect(await screen.findByRole('link', { name: 'Open Health' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Empty department slot')).toHaveLength(3);
+    expect(screen.getByText(/Hi Subinesh/)).toBeInTheDocument();
+  });
+});
+
+describe('today', () => {
+  it('logs a saved meal from the + sheet and updates totals', async () => {
+    const user = userEvent.setup();
+    renderAt('/health');
+    expect(await screen.findByText(/Subinesh/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Log food' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Log food' });
+    await user.click(within(sheet).getByRole('button', { name: 'Breakfast' }));
+    await user.click(await within(sheet).findByRole('button', { name: 'Add 2 boiled eggs' }));
+    await waitFor(async () => expect(await db.foodLogs.count()).toBe(1));
+    expect(await screen.findByText('Boiled egg')).toBeInTheDocument();
+    expect(screen.getAllByText(/156/).length).toBeGreaterThan(0);
+  });
+
+  it('quick calories validates input', async () => {
+    const user = userEvent.setup();
+    renderAt('/health');
+    await user.click(await screen.findByRole('button', { name: 'Log food' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Log food' });
+    await user.click(within(sheet).getByRole('button', { name: /Quick calories/ }));
+    await user.click(within(sheet).getByRole('button', { name: /Add to/ }));
+    expect(await within(sheet).findByText(/Enter calories/)).toBeInTheDocument();
+    await user.type(within(sheet).getByLabelText(/Calories/), '250');
+    await user.click(within(sheet).getByRole('button', { name: /Add to/ }));
+    await waitFor(async () => expect(await db.foodLogs.count()).toBe(1));
+  });
+
+  it('adds and undoes water', async () => {
+    const user = userEvent.setup();
+    renderAt('/health');
+    await user.click(await screen.findByRole('button', { name: '+ 500 ml' }));
+    await waitFor(async () => expect(await db.water.count()).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Undo last water' }));
+    await waitFor(async () => expect(await db.water.count()).toBe(0));
+  });
+});
+
+describe('search', () => {
+  it('finds a food and adds servings', async () => {
+    const user = userEvent.setup();
+    renderAt('/health/search?meal=dinner&date=2026-12-07');
+    await user.type(await screen.findByPlaceholderText(/Dosa, egg/), 'idli');
+    await user.click(await screen.findByRole('button', { name: /^Idli/ }));
+    await user.click(screen.getByRole('button', { name: 'More servings' }));
+    await user.click(screen.getByRole('button', { name: 'Add to Dinner' }));
+    await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Idli', quantity: 1.5, meal: 'dinner', date: '2026-12-07' }));
+  });
+});
+
+describe('train', () => {
+  it('shows plan days and opens a set logger for today', async () => {
+    renderAt('/health/train');
+    expect(await screen.findAllByRole('tab')).toHaveLength(7);
+    expect(screen.getByText(/2027 plan/)).toBeInTheDocument();
+  });
+});
+
+describe('progress, insights, me', () => {
+  it('render empty states honestly', async () => {
+    renderAt('/health/progress');
+    expect(await screen.findByText(/No weigh-ins yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Body progress photos/)).toBeInTheDocument();
+  });
+  it('insights need 2 logged days', async () => {
+    renderAt('/health/insights');
+    expect(await screen.findByText(/Log food on 2\+ days/)).toBeInTheDocument();
+  });
+  it('me shows plan targets and requires DELETE to wipe', async () => {
+    const user = userEvent.setup();
+    renderAt('/health/me');
+    expect(await screen.findByText('97–125')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Delete all data/ }));
+    const sheet = await screen.findByRole('dialog');
+    const btn = within(sheet).getByRole('button', { name: 'Delete permanently' });
+    expect(btn).toBeDisabled();
+    await user.type(within(sheet).getByLabelText(/Type DELETE/), 'DELETE');
+    expect(btn).toBeEnabled();
+  });
+});
+
+describe('run timer', () => {
+  it('advances phases and stops on the last', () => {
+    const phases = [{ seconds: 2 }, { seconds: 1 }];
+    let p = { idx: 0, left: 2 };
+    p = nextPos(p, phases);
+    expect(p).toEqual({ idx: 0, left: 1 });
+    p = nextPos(p, phases);
+    expect(p).toEqual({ idx: 1, left: 1 });
+    p = nextPos(p, phases);
+    expect(p).toEqual({ idx: 1, left: 0 });
+    expect(nextPos(p, phases)).toEqual({ idx: 1, left: 0 });
+  });
+});

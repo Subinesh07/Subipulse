@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+
+test('launcher → health → log a saved meal → see it on Today', async ({ page }) => {
+  await page.goto('/#/');
+  await page.getByRole('link', { name: 'Open Health' }).click();
+  await page.getByRole('button', { name: 'Log food' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Log food' });
+  await sheet.getByRole('button', { name: 'Lunch' }).click();
+  await sheet.getByRole('button', { name: 'Add Hostel thali' }).click();
+  await expect(page.getByText('Hostel thali (rice, dal, poriyal, curd)')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Hostel thali (rice, dal, poriyal, curd)')).toBeVisible();
+});
+
+test('search and log a food with servings', async ({ page }) => {
+  await page.goto('/#/health/search?meal=breakfast');
+  await page.getByPlaceholder(/Dosa, egg/).fill('idli');
+  await page.getByRole('button', { name: /^Idli/ }).click();
+  await page.getByRole('button', { name: 'More servings' }).click();
+  await page.getByRole('button', { name: 'More servings' }).click();
+  await page.getByRole('button', { name: 'Add to Breakfast' }).click();
+  await expect(page.getByText(/^Idli/).first()).toBeVisible();
+  await expect(page.getByText('× 2')).toBeVisible();
+});
+
+test('train: log a set and see it saved', async ({ page }) => {
+  await page.goto('/#/health/train');
+  const firstSet = page.getByRole('button', { name: /set 1$/ }).first();
+  if (await firstSet.count()) {
+    await firstSet.click();
+    await page.getByRole('button', { name: 'Save set' }).click();
+    await expect(page.getByRole('button', { name: /set 1 done/ }).first()).toBeVisible();
+  } else {
+    await expect(page.getByText(/Rest \/ relaxed walk/)).toBeVisible();
+  }
+});
+
+test('run timer starts and pauses', async ({ page }) => {
+  await page.goto('/#/health/run?day=5');
+  await page.getByRole('button', { name: /Start/ }).click();
+  await page.waitForTimeout(2200);
+  await page.getByRole('button', { name: /Pause/ }).click();
+  await expect(page.getByText(/Elapsed 0:0[2-3]/)).toBeVisible();
+});
+
+test('photo screen without a key explains setup', async ({ page }) => {
+  await page.goto('/#/health/scan?meal=dinner');
+  await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
+  await expect(page.getByText(/your own free Gemini key/)).toBeVisible();
+});

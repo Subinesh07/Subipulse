@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SubiPulse</string>
+    <string name="title_activity_main">SubiPulse</string>
+    <string name="package_name">com.subinesh.subipulse</string>
+    <string name="custom_url_scheme">com.subinesh.subipulse</string>
+</resources>

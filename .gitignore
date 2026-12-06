@@ -1,0 +1,12 @@
+node_modules
+dist
+dev-dist
+.env
+.env.local
+android/app/build
+android/.gradle
+android/build
+test-results
+playwright-report
+*.log
+*.tsbuildinfo
