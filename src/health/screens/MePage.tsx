@@ -9,23 +9,9 @@ import { setAi, setProfile, setReminders, setTargets, type Reminders } from '../
 import { applyReminders, remindersSupported } from '../services/reminders';
 import { testKey } from '../services/vision';
 import { deleteAll, exportAll, foodLogCsv, restoreBackup } from '../services/data';
+import { exportTextFile } from '../services/exportFile';
 import { PageHeader } from '../components/bits';
 import { useSettings } from '../components/useHealth';
-
-async function shareOrDownload(name: string, content: string, type: string) {
-  const file = new File([content], name, { type });
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-  if (nav.canShare?.({ files: [file] }) && navigator.share) {
-    await navigator.share({ files: [file], title: name });
-    return;
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export function MePage() {
   const s = useSettings();
@@ -38,6 +24,23 @@ export function MePage() {
   const [height, setHeight] = useState('');
   const restoreRef = useRef<HTMLInputElement>(null);
   const [restoreMsg, setRestoreMsg] = useState<{ ok: boolean; text: string }>();
+  const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
+
+  async function doExport(kind: 'csv' | 'json') {
+    setExporting(kind);
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      const r = kind === 'csv'
+        ? await exportTextFile(`subipulse-food-${day}.csv`, (await foodLogCsv()) || 'No food logged yet', 'text/csv')
+        : await exportTextFile(`subipulse-backup-${day}.json`, JSON.stringify(await exportAll(), null, 2), 'application/json');
+      if (r === 'saved') toast('Saved to Downloads');
+      else if (r === 'shared') toast('File ready — saved or sent');
+    } catch {
+      toast('Export failed. Try again.', 'error');
+    } finally {
+      setExporting(null);
+    }
+  }
 
   useEffect(() => {
     if (s) {
@@ -147,11 +150,11 @@ export function MePage() {
 
       <section className="card space-y-2 p-4">
         <p className="text-[13px] font-semibold text-muted">Your data</p>
-        <button onClick={async () => shareOrDownload(`subipulse-food-${new Date().toISOString().slice(0, 10)}.csv`, await foodLogCsv(), 'text/csv')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
-          <Download size={16} /> Export food log (CSV)
+        <button disabled={exporting !== null} onClick={() => doExport('csv')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
+          <Download size={16} /> {exporting === 'csv' ? 'Preparing…' : 'Export food log (CSV)'}
         </button>
-        <button onClick={async () => shareOrDownload(`subipulse-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportAll(), null, 2), 'application/json')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
-          <Download size={16} /> Full backup (JSON, without photos & API key)
+        <button disabled={exporting !== null} onClick={() => doExport('json')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
+          <Download size={16} /> {exporting === 'json' ? 'Preparing…' : 'Full backup (JSON, without photos & API key)'}
         </button>
         <input
           ref={restoreRef}
@@ -181,7 +184,7 @@ export function MePage() {
         <button onClick={() => setDeleteOpen(true)} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-danger/30 bg-danger/5 px-4 text-sm font-semibold text-danger">
           <Trash2 size={16} /> Delete all data
         </button>
-        <p className="text-xs text-faint">Restoring merges with what's already here — nothing is deleted, and restoring the same file twice is safe. Everything stays on this phone; only photo logging, AI food search and barcode lookup use the internet.</p>
+        <p className="text-xs text-faint">Export opens your phone's share menu — pick Files or Drive to save it, or WhatsApp/Gmail to send it. Restoring merges with what's already here — nothing is deleted, and restoring the same file twice is safe. Everything stays on this phone; only photo logging, AI food search and barcode lookup use the internet.</p>
       </section>
       <p className="pb-2 text-center text-xs text-faint">SubiPulse 1.0</p>
 
