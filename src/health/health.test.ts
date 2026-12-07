@@ -175,12 +175,56 @@ describe('photo AI', () => {
       return good;
     });
     const r = await analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.8-flash', { fetchImpl: flaky as unknown as typeof fetch, retryDelayMs: 0 });
-    expect(calls).toEqual(['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.6-flash']);
-    expect(r.model).toBe('gemini-3.6-flash');
+    expect(calls).toEqual(['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    expect(r.model).toBe('gemini-3.5-flash-lite');
     expect(r.items[0]?.name).toBe('Chicken biryani'); // thought parts ignored
 
     const allBusy = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'overloaded', status: 'UNAVAILABLE' } }), { status: 503 }));
     await expect(analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.8-flash', { fetchImpl: allBusy as unknown as typeof fetch, retryDelayMs: 0 })).rejects.toMatchObject({ message: expect.stringMatching(/busy/), detail: expect.stringContaining('overloaded') });
+  });
+
+  it('moves on to a faster model when a request times out, and can be cancelled', async () => {
+    const calls: string[] = [];
+    const slowThenFast = vi.fn((url: string, init: RequestInit) => {
+      const m = url.split('/models/')[1]!.split(':')[0]!;
+      calls.push(m);
+      if (m === 'gemini-3.8-flash') {
+        return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), { status: 200 }));
+    });
+    const r = await analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.8-flash', { fetchImpl: slowThenFast as unknown as typeof fetch, timeoutMs: 30, retryDelayMs: 0 });
+    expect(calls).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    expect(r.model).toBe('gemini-3.5-flash-lite');
+
+    const ctrl = new AbortController();
+    const hang = vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))));
+    const p = analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.5-flash-lite', { fetchImpl: hang as unknown as typeof fetch, signal: ctrl.signal });
+    ctrl.abort();
+    await expect(p).rejects.toMatchObject({ detail: 'cancelled' });
+  });
+
+  it('sends the lowest thinking setting each model allows', async () => {
+    const { thinkingFor } = await import('./services/vision');
+    expect(thinkingFor('gemini-3.5-flash-lite')).toBeUndefined();
+    expect(thinkingFor('gemini-3.8-flash')).toEqual({ thinkingLevel: 'low' });
+    expect(thinkingFor('gemini-2.5-flash')).toEqual({ thinkingBudget: 0 });
+    const bodies: string[] = [];
+    const rejectsThinking = vi.fn(async (_u: string, init: RequestInit) => {
+      bodies.push(String(init.body));
+      return bodies.length === 1
+        ? new Response(JSON.stringify({ error: { message: 'Thinking level is not supported for this model.' } }), { status: 400 })
+        : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), { status: 200 });
+    });
+    await analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.6-flash', { fetchImpl: rejectsThinking as unknown as typeof fetch, retryDelayMs: 0 });
+    expect(bodies[0]).toContain('thinkingLevel');
+    expect(bodies[1]).not.toContain('thinkingConfig');
+  });
+
+  it('old saved default model is upgraded to the fast one', async () => {
+    const { setAi, getAi } = await import('./services/settings');
+    await setAi({ geminiKey: 'k', geminiModel: 'gemini-3.8-flash' });
+    expect((await getAi()).geminiModel).toBe('gemini-3.5-flash-lite');
   });
 
   it('testKey reports success or Google\'s reason', async () => {

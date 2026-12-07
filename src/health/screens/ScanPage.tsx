@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, Droplet, Image as ImageIcon, Search, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -29,6 +29,17 @@ export function ScanPage() {
   const [portion, setPortion] = useState(1);
   const [note, setNote] = useState<string>();
   const [saveName, setSaveName] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [trying, setTrying] = useState<string>();
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (state !== 'loading') return;
+    setElapsed(0);
+    const id = window.setInterval(() => setElapsed((e) => e + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [state]);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function handle(blob: Blob) {
     if (!settings) return;
@@ -36,13 +47,22 @@ export function ScanPage() {
     try {
       const img = await fileToBase64(blob);
       setPreview(img.previewUrl);
-      const res = await analyzePlate(img.base64, img.mimeType, settings.ai.geminiKey, settings.ai.geminiModel);
+      abortRef.current = new AbortController();
+      setTrying(undefined);
+      const res = await analyzePlate(img.base64, img.mimeType, settings.ai.geminiKey, settings.ai.geminiModel, {
+        signal: abortRef.current.signal,
+        onAttempt: (m, n) => setTrying(n > 1 ? m : undefined),
+      });
       if (!res.items.length) throw new VisionError(res.note || 'No food found in the photo. Try again with the whole plate in view.', 'parse');
       setRows(res.items.map((i) => ({ ...i, qty: 1 })));
       setNote(res.note);
       setPortion(1);
       setState('result');
     } catch (e) {
+      if (e instanceof VisionError && e.detail === 'cancelled') {
+        setState('pick');
+        return;
+      }
       setError(e instanceof VisionError ? { msg: e.message, kind: e.kind, detail: e.detail } : { msg: 'Could not read that photo. Try another one.' });
       setState('error');
     }
@@ -133,7 +153,13 @@ export function ScanPage() {
       {state === 'loading' ? (
         <div className="space-y-3" aria-busy="true">
           {preview ? <img src={preview} alt="Your meal" className="aspect-[4/3] w-full rounded-[1.5rem] object-cover" /> : <div className="skeleton aspect-[4/3] w-full rounded-[1.5rem]" />}
-          <p className="text-center text-sm text-muted">Reading your plate…</p>
+          <p className="text-center text-sm text-muted" aria-live="polite">
+            Reading your plate… {elapsed}s{trying ? ` · trying ${trying}` : ''}
+          </p>
+          {elapsed >= 12 ? <p className="text-center text-xs text-faint">Slow connection or busy server — the app switches to a faster model automatically.</p> : null}
+          <button onClick={() => abortRef.current?.abort()} className="card min-h-12 w-full text-sm font-semibold">
+            Cancel
+          </button>
           <div className="skeleton h-28 w-full rounded-[1.5rem]" />
         </div>
       ) : null}

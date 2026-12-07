@@ -237,7 +237,7 @@ function AiForm({ initialKey, initialModel, onSave }: { initialKey: string; init
       <Field label="Model" hint="Google renames models now and then — if photo logging says the model changed, update this.">
         <input className={inputClass} value={model} onChange={(e) => setModel(e.target.value)} />
       </Field>
-      <p className="text-xs text-faint">The free tier has daily limits, and Google may use free-tier requests to improve its products. If your model is busy, the app automatically tries other current Flash models.</p>
+      <p className="text-xs text-faint">The free tier has daily limits, and Google may use free-tier requests to improve its products. Default is the fast Flash-Lite model. If it is busy or slow, the app automatically tries other models.</p>
       <button
         type="button"
         disabled={test.state === 'busy' || !key.trim()}

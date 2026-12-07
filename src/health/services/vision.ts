@@ -45,7 +45,22 @@ export class VisionError extends Error {
  * Tried in order when the chosen model is overloaded, unavailable on the free tier or renamed.
  * Model ids from Google's model list (Dec 2026); the user's own choice always goes first.
  */
-export const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-2.5-flash'];
+
+/** Per-request time limit and overall budget, so the screen never hangs. */
+export const REQUEST_TIMEOUT_MS = 20_000;
+export const TOTAL_BUDGET_MS = 45_000;
+
+/**
+ * Keep "thinking" as short as each model allows — reading a plate doesn't need deep reasoning.
+ * Flash-Lite already defaults to minimal; Gemini 3.7/3.8 Flash can't go below low; 2.5 can switch it off.
+ */
+export function thinkingFor(model: string): Record<string, unknown> | undefined {
+  if (/flash-lite/.test(model)) return undefined;
+  if (/^gemini-2\.5/.test(model)) return { thinkingBudget: 0 };
+  if (/^gemini-3/.test(model)) return { thinkingLevel: 'low' };
+  return undefined;
+}
 
 /** Statuses worth trying again / with another model. 400 and 403 are key or request problems — retrying won't help. */
 const RETRYABLE = new Set([404, 408, 429, 500, 502, 503, 504]);
@@ -98,36 +113,65 @@ export interface AnalyzeOptions {
   fetchImpl?: typeof fetch;
   /** Wait between attempts (ms). Tests pass 0. */
   retryDelayMs?: number;
+  timeoutMs?: number;
+  totalBudgetMs?: number;
+  /** Lets the user cancel from the screen. */
+  signal?: AbortSignal;
+  /** Called with the model being tried, so the screen can say what is happening. */
+  onAttempt?: (model: string, attempt: number) => void;
 }
 
 /**
  * Sends the photo to Google's Gemini API with the user's own key (stored only on this phone).
- * Retries once on a busy server, then falls back to other current Flash models.
+ * Each request has a time limit; busy servers get one retry; then other fast models are tried.
  * Errors carry Google's own reason in `detail` so the screen can show it.
  */
 export async function analyzePlate(base64: string, mimeType: string, apiKey: string, model: string, opts: AnalyzeOptions = {}): Promise<PlateAnalysis & { model: string }> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const delay = opts.retryDelayMs ?? 1500;
+  const timeout = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const deadline = Date.now() + (opts.totalBudgetMs ?? TOTAL_BUDGET_MS);
   if (!apiKey.trim()) throw new VisionError('Add your free Gemini API key in Me → Photo AI first.', 'no-key');
   const models = [model.trim(), ...FALLBACK_MODELS].filter((m, i, a) => m && a.indexOf(m) === i);
   let lastStatus = 0;
   let lastDetail = '';
+  let n = 0;
 
   for (const m of models) {
+    let thinking = thinkingFor(m);
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (opts.signal?.aborted) throw new VisionError('Cancelled.', 'network', 'cancelled');
+      const remaining = deadline - Date.now();
+      if (remaining <= 1000) throw new VisionError('This is taking too long. Try again, or log it by search.', 'api', lastDetail || 'time limit reached');
+      opts.onAttempt?.(m, ++n);
+      const ctrl = new AbortController();
+      const onAbort = () => ctrl.abort();
+      opts.signal?.addEventListener('abort', onAbort);
+      const timer = setTimeout(() => ctrl.abort(), Math.min(timeout, remaining));
       let res: Response;
       try {
         res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
           method: 'POST',
+          signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
-            generationConfig: { responseMimeType: 'application/json' },
+            generationConfig: { responseMimeType: 'application/json', ...(thinking ? { thinkingConfig: thinking } : {}) },
           }),
         });
       } catch {
+        clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', onAbort);
+        if (opts.signal?.aborted) throw new VisionError('Cancelled.', 'network', 'cancelled');
+        if (ctrl.signal.aborted) {
+          // Too slow: don't wait again on the same model — move on to the next (faster) one.
+          lastDetail = `${m} → no answer in ${Math.round(Math.min(timeout, remaining) / 1000)} s`;
+          break;
+        }
         throw new VisionError('No internet connection. Photo logging needs internet — search works offline.', 'network');
       }
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', onAbort);
       if (res.ok) {
         const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
         if (data.promptFeedback?.blockReason) throw new VisionError('Google could not process this photo. Try another one or log by search.', 'api', `blocked: ${data.promptFeedback.blockReason}`);
@@ -136,8 +180,12 @@ export async function analyzePlate(base64: string, mimeType: string, apiKey: str
       }
       lastStatus = res.status;
       lastDetail = `${m} → ${await googleError(res)}`;
+      // A model that rejects the thinking setting: retry the same model once without it.
+      if (res.status === 400 && thinking && /think/i.test(lastDetail) && attempt === 0) {
+        thinking = undefined;
+        continue;
+      }
       if (!RETRYABLE.has(res.status)) throw new VisionError(friendly(res.status), 'api', lastDetail);
-      // Busy server: wait and retry the same model once. Not found / limit: go straight to the next model.
       if (res.status >= 500 && attempt === 0) {
         if (delay) await new Promise((r) => setTimeout(r, delay));
         continue;
@@ -145,6 +193,7 @@ export async function analyzePlate(base64: string, mimeType: string, apiKey: str
       break;
     }
   }
+  if (!lastStatus) throw new VisionError('Google took too long to answer. Try again, or log it by search.', 'api', lastDetail);
   throw new VisionError(friendly(lastStatus), 'api', lastDetail);
 }
 
@@ -154,17 +203,18 @@ export async function testKey(apiKey: string, model: string, fetchImpl: typeof f
   try {
     const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.trim())}:generateContent`, {
       method: 'POST',
+      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word OK.' }] }] }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word OK.' }] }], generationConfig: thinkingFor(model.trim()) ? { thinkingConfig: thinkingFor(model.trim()) } : undefined }),
     });
     return res.ok ? null : `${friendly(res.status)} (${await googleError(res)})`;
-  } catch {
-    return 'No internet connection.';
+  } catch (e) {
+    return e instanceof DOMException && e.name === 'TimeoutError' ? 'Google took more than 15 s to answer — try again, or pick a Flash-Lite model.' : 'No internet connection.';
   }
 }
 
 /** Read a picked/taken image file, downscale to keep uploads small, return base64 without the data: prefix. */
-export async function fileToBase64(file: Blob, maxSide = 1280): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
+export async function fileToBase64(file: Blob, maxSide = 896, quality = 0.78): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -178,7 +228,7 @@ export async function fileToBase64(file: Blob, maxSide = 1280): Promise<{ base64
     canvas.width = Math.round(img.width * scale);
     canvas.height = Math.round(img.height * scale);
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
     return { base64: dataUrl.split(',')[1] ?? '', mimeType: 'image/jpeg', previewUrl: dataUrl };
   } finally {
     URL.revokeObjectURL(url);

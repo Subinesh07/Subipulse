@@ -25,8 +25,10 @@ export const DEFAULT_PROFILE: Profile = {
   heightCm: null,
   preferences: ['No milk', '2 eggs daily', 'Hostel food', 'Indian dishes', 'Budget friendly', 'Homemade protein balls'],
 };
-/** Gemini model names change often — editable in Me → Photo AI. */
-export const DEFAULT_AI: AiSettings = { geminiKey: '', geminiModel: 'gemini-3.8-flash' };
+/** Fastest current model for reading a plate. Names change often — editable in Me → Photo AI. */
+export const DEFAULT_AI: AiSettings = { geminiKey: '', geminiModel: 'gemini-3.5-flash-lite' };
+/** Earlier versions saved this slower default; move those users to the fast one. */
+const OLD_DEFAULT_MODELS = ['gemini-3.8-flash'];
 export const DEFAULT_REMINDERS: Reminders = { meals: false, water: false, sleep: false, sleepTime: '22:45' };
 
 async function get<T extends object>(key: string, fallback: T): Promise<T> {
@@ -69,7 +71,10 @@ export async function setProfile(p: Profile) {
   await set('profile', parsed);
 }
 
-export const getAi = () => get<AiSettings>('ai', DEFAULT_AI);
+export async function getAi(): Promise<AiSettings> {
+  const a = await get<AiSettings>('ai', DEFAULT_AI);
+  return OLD_DEFAULT_MODELS.includes(a.geminiModel) ? { ...a, geminiModel: DEFAULT_AI.geminiModel } : a;
+}
 export async function setAi(a: AiSettings) {
   await set('ai', z.object({ geminiKey: z.string().trim().max(200), geminiModel: z.string().trim().min(1).max(80) }).parse(a));
 }
