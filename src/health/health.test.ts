@@ -280,3 +280,69 @@ describe('body progress photos', () => {
     await expect(saveBodyPhoto('front', 'not-an-image', TODAY)).rejects.toThrow();
   });
 });
+
+describe('AI food search', () => {
+  const foodsReply = { foods: [
+    { name: "Lay's Classic Salted", brand: "Lay's", serving: '1 small pack (27 g)', grams: 27, kcal: 145, protein: 1.8, carbs: 14, fat: 9.2, fiber: 1, sugar: 0.3, saturated_fat: 3.9, sodium_mg: 170 },
+    { name: 'Kurkure Masala Munch', brand: 'Kurkure', serving: '1 pack (35 g)', grams: 35, kcal: 190, protein: 2, carbs: 21, fat: 11, sodium_mg: 320 },
+    { name: 'broken row', kcal: 'n/a' },
+  ] };
+  it('parses Gemini food lists, skipping broken rows', async () => {
+    const { parseFoodSearch } = await import('./services/aiFoods');
+    const list = parseFoodSearch(JSON.stringify(foodsReply), 'chips');
+    expect(list.map((f) => f.name)).toEqual(["Lay's Classic Salted", 'Kurkure Masala Munch']);
+    expect(list[0]).toMatchObject({ category: 'ai', serving: { label: '1 small pack (27 g)', grams: 27 }, aliases: ['chips'] });
+    expect(list[0]!.per.sodium).toBe(170);
+  });
+  it('asks Gemini with the query, caches the answer, and saves picked foods offline', async () => {
+    const { searchFoodsAI, clearAiFoodCache } = await import('./services/aiFoods');
+    clearAiFoodCache();
+    const f = vi.fn(async (_u: string, init: RequestInit) => {
+      expect(String(init.body)).toContain('kurkure');
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(foodsReply) }] } }] }), { status: 200 });
+    });
+    const a = await searchFoodsAI('Kurkure', 'k', 'gemini-3.5-flash-lite', { fetchImpl: f as unknown as typeof fetch });
+    const b = await searchFoodsAI('kurkure ', 'k', 'gemini-3.5-flash-lite', { fetchImpl: f as unknown as typeof fetch });
+    expect(a).toHaveLength(2);
+    expect(b).toBe(a);
+    expect(f).toHaveBeenCalledTimes(1);
+    const { saveCustomFood, allFoods } = await import('./services/food');
+    const { id, category, ...rest } = a[1]!;
+    void category;
+    await saveCustomFood({ ...rest, id: id.replace(/^ai-/, 'mine-ai-') });
+    expect(searchFoods(await allFoods(), 'kurkure')[0]?.name).toBe('Kurkure Masala Munch');
+  });
+});
+
+describe('restore backup', () => {
+  it('round-trips an export, merges without duplicates, and keeps the API key', async () => {
+    const { restoreBackup } = await import('./services/data');
+    const { setAi, getAi } = await import('./services/settings');
+    await seedDefaults();
+    await logQuick('lunch', 'Thali', 600, 18, 0, 0, TODAY);
+    await addWater(500, TODAY);
+    await setSleep(7, TODAY);
+    await addWeight(70, TODAY);
+    await setTargets({ ...DEFAULT_TARGETS, kcal: 2400 });
+    const backup = JSON.stringify(await exportAll());
+    await deleteAll();
+    await setAi({ geminiKey: 'phone-key', geminiModel: 'gemini-3.5-flash-lite' });
+    await setSleep(5, TODAY); // a different local row for the same date
+    const r1 = await restoreBackup(backup);
+    expect(r1.tables['food logs']).toBe(1);
+    expect(await db.foodLogs.count()).toBe(1);
+    expect(await db.savedMeals.count()).toBe(4);
+    expect((await db.sleep.toArray()).map((x) => x.hours)).toEqual([7]);
+    expect((await getTargets()).kcal).toBe(2400);
+    expect((await getAi()).geminiKey).toBe('phone-key');
+    await restoreBackup(backup); // again: no duplicates
+    expect(await db.foodLogs.count()).toBe(1);
+    expect(await db.water.count()).toBe(1);
+  });
+  it('rejects files that are not SubiPulse backups', async () => {
+    const { restoreBackup } = await import('./services/data');
+    await expect(restoreBackup('hello')).rejects.toThrow(/not a SubiPulse backup/);
+    await expect(restoreBackup(JSON.stringify({ app: 'Other' }))).rejects.toThrow(/not a SubiPulse backup/);
+    await expect(restoreBackup(JSON.stringify({ app: 'SubiPulse', schemaVersion: 9 }))).rejects.toThrow(/newer version/);
+  });
+});

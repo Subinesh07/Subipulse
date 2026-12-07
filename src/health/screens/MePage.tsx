@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Download, ExternalLink, Grid2x2, KeyRound, Trash2, X } from 'lucide-react';
+import { Bell, Download, ExternalLink, Grid2x2, KeyRound, Trash2, Upload, X } from 'lucide-react';
 import { Field, Sheet, Skeleton, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { DEFAULT_TARGETS, type Targets } from '../domain/types';
@@ -8,7 +8,7 @@ import { PLAN_RULES } from '../data/plan';
 import { setAi, setProfile, setReminders, setTargets, type Reminders } from '../services/settings';
 import { applyReminders, remindersSupported } from '../services/reminders';
 import { testKey } from '../services/vision';
-import { deleteAll, exportAll, foodLogCsv } from '../services/data';
+import { deleteAll, exportAll, foodLogCsv, restoreBackup } from '../services/data';
 import { PageHeader } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 
@@ -36,6 +36,8 @@ export function MePage() {
   const [newPref, setNewPref] = useState('');
   const [name, setName] = useState('');
   const [height, setHeight] = useState('');
+  const restoreRef = useRef<HTMLInputElement>(null);
+  const [restoreMsg, setRestoreMsg] = useState<{ ok: boolean; text: string }>();
 
   useEffect(() => {
     if (s) {
@@ -151,10 +153,35 @@ export function MePage() {
         <button onClick={async () => shareOrDownload(`subipulse-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportAll(), null, 2), 'application/json')} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
           <Download size={16} /> Full backup (JSON, without photos & API key)
         </button>
+        <input
+          ref={restoreRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          aria-hidden
+          tabIndex={-1}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+              const r = await restoreBackup(await f.text());
+              const parts = Object.entries(r.tables).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`);
+              setRestoreMsg({ ok: true, text: parts.length ? `Restored: ${parts.join(', ')}.` : 'Backup was empty — nothing to restore.' });
+              toast('Backup restored');
+            } catch (err) {
+              setRestoreMsg({ ok: false, text: err instanceof Error ? err.message : 'Could not read that file.' });
+            }
+          }}
+        />
+        <button onClick={() => restoreRef.current?.click()} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold">
+          <Upload size={16} /> Restore from backup file
+        </button>
+        {restoreMsg ? <p role="status" className={`text-sm ${restoreMsg.ok ? 'text-accent' : 'text-danger'}`}>{restoreMsg.text}</p> : null}
         <button onClick={() => setDeleteOpen(true)} className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-danger/30 bg-danger/5 px-4 text-sm font-semibold text-danger">
           <Trash2 size={16} /> Delete all data
         </button>
-        <p className="text-xs text-faint">Everything works offline and stays on this phone. Only photo logging and barcode lookup use the internet.</p>
+        <p className="text-xs text-faint">Restoring merges with what's already here — nothing is deleted, and restoring the same file twice is safe. Everything stays on this phone; only photo logging, AI food search and barcode lookup use the internet.</p>
       </section>
       <p className="pb-2 text-center text-xs text-faint">SubiPulse 1.0</p>
 

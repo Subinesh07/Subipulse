@@ -127,6 +127,12 @@ export interface AnalyzeOptions {
  * Errors carry Google's own reason in `detail` so the screen can show it.
  */
 export async function analyzePlate(base64: string, mimeType: string, apiKey: string, model: string, opts: AnalyzeOptions = {}): Promise<PlateAnalysis & { model: string }> {
+  const r = await askGemini([{ text: PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }], apiKey, model, opts);
+  return { ...parseVisionText(r.text), model: r.model };
+}
+
+/** Shared Gemini call: JSON reply, time limits, retries and model fallback. Returns the raw text. */
+export async function askGemini(parts: unknown[], apiKey: string, model: string, opts: AnalyzeOptions = {}): Promise<{ text: string; model: string }> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const delay = opts.retryDelayMs ?? 1500;
   const timeout = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
@@ -155,7 +161,7 @@ export async function analyzePlate(base64: string, mimeType: string, apiKey: str
           signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
           body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
+            contents: [{ role: 'user', parts }],
             generationConfig: { responseMimeType: 'application/json', ...(thinking ? { thinkingConfig: thinking } : {}) },
           }),
         });
@@ -174,9 +180,9 @@ export async function analyzePlate(base64: string, mimeType: string, apiKey: str
       opts.signal?.removeEventListener('abort', onAbort);
       if (res.ok) {
         const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
-        if (data.promptFeedback?.blockReason) throw new VisionError('Google could not process this photo. Try another one or log by search.', 'api', `blocked: ${data.promptFeedback.blockReason}`);
+        if (data.promptFeedback?.blockReason) throw new VisionError('Google could not process this request. Try again or log by search.', 'api', `blocked: ${data.promptFeedback.blockReason}`);
         const text = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
-        return { ...parseVisionText(text), model: m };
+        return { text, model: m };
       }
       lastStatus = res.status;
       lastDetail = `${m} → ${await googleError(res)}`;

@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/Toast';
 import { resetDbForTests, db } from '../data/db';
 import { seedDefaults } from '../services/food';
+import { setAi } from '../services/settings';
+import { clearAiFoodCache } from '../services/aiFoods';
 import { Launcher } from '@/app/Launcher';
 import { HealthShell } from './HealthShell';
 import { TodayPage } from './TodayPage';
@@ -95,6 +97,30 @@ describe('search', () => {
     await user.click(screen.getByRole('button', { name: 'More servings' }));
     await user.click(screen.getByRole('button', { name: 'Add to Dinner' }));
     await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Idli', quantity: 1.5, meal: 'dinner', date: '2026-12-07' }));
+  });
+});
+
+describe('AI food search', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('shows Gemini results for foods not in the local list and logs the pick', async () => {
+    clearAiFoodCache();
+    await setAi({ geminiKey: 'k', geminiModel: 'gemini-3.5-flash-lite' });
+    const reply = { foods: [{ name: 'Kurkure Masala Munch', brand: 'Kurkure', serving: '1 pack (35 g)', grams: 35, kcal: 190, protein: 2, carbs: 21, fat: 11 }] };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), { status: 200 })));
+    const user = userEvent.setup();
+    renderAt('/health/search?meal=snack&date=2026-12-07');
+    await user.type(await screen.findByPlaceholderText(/Dosa, egg/), 'kurkure');
+    await user.click(await screen.findByRole('button', { name: /Kurkure Masala Munch/ }, { timeout: 3000 }));
+    await user.click(screen.getByRole('button', { name: 'Add to Snacks' }));
+    await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Kurkure Masala Munch', meal: 'snack' }));
+    expect(await db.customFoods.count()).toBe(1);
+  });
+
+  it('without a key, explains how to turn AI search on', async () => {
+    const user = userEvent.setup();
+    renderAt('/health/search?meal=snack');
+    await user.type(await screen.findByPlaceholderText(/Dosa, egg/), 'mysore pak');
+    expect(await screen.findByText(/adding your free Gemini key/)).toBeInTheDocument();
   });
 });
 
