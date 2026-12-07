@@ -152,17 +152,41 @@ describe('photo AI', () => {
   });
   it('calls Gemini with the key in a header and handles errors', async () => {
     const ok = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), { status: 200 }));
-    const r = await analyzePlate('AAAA', 'image/jpeg', 'my-key', 'gemini-test', ok as unknown as typeof fetch);
+    const r = await analyzePlate('AAAA', 'image/jpeg', 'my-key', 'gemini-test', { fetchImpl: ok as unknown as typeof fetch, retryDelayMs: 0 });
     expect(r.items).toHaveLength(1);
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('/models/gemini-test:generateContent');
     expect(url).not.toContain('my-key');
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('my-key');
-    await expect(analyzePlate('A', 'image/jpeg', '', 'm', ok as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'no-key' });
-    const denied = vi.fn(async () => new Response('{}', { status: 403 }));
-    await expect(analyzePlate('A', 'image/jpeg', 'k', 'm', denied as unknown as typeof fetch)).rejects.toThrow(/API key/);
+    await expect(analyzePlate('A', 'image/jpeg', '', 'm', { fetchImpl: ok as unknown as typeof fetch })).rejects.toMatchObject({ kind: 'no-key' });
+    const denied = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'API key not valid.', status: 'INVALID_ARGUMENT' } }), { status: 403 }));
+    await expect(analyzePlate('A', 'image/jpeg', 'k', 'm', { fetchImpl: denied as unknown as typeof fetch })).rejects.toMatchObject({ detail: expect.stringContaining('API key not valid') });
+    expect(denied).toHaveBeenCalledTimes(1); // key problems are not retried
     const offline = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
-    await expect(analyzePlate('A', 'image/jpeg', 'k', 'm', offline as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'network' });
+    await expect(analyzePlate('A', 'image/jpeg', 'k', 'm', { fetchImpl: offline as unknown as typeof fetch })).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it('retries a busy model once, then falls back to the next model', async () => {
+    const good = new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'thinking…', thought: true }, { text: JSON.stringify(reply) }] } }] }), { status: 200 });
+    const calls: string[] = [];
+    const flaky = vi.fn(async (url: string) => {
+      calls.push(url.split('/models/')[1]!.split(':')[0]!);
+      if (calls.length <= 2) return new Response(JSON.stringify({ error: { message: 'The model is overloaded.', status: 'UNAVAILABLE' } }), { status: 503 });
+      return good;
+    });
+    const r = await analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.8-flash', { fetchImpl: flaky as unknown as typeof fetch, retryDelayMs: 0 });
+    expect(calls).toEqual(['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.6-flash']);
+    expect(r.model).toBe('gemini-3.6-flash');
+    expect(r.items[0]?.name).toBe('Chicken biryani'); // thought parts ignored
+
+    const allBusy = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'overloaded', status: 'UNAVAILABLE' } }), { status: 503 }));
+    await expect(analyzePlate('A', 'image/jpeg', 'k', 'gemini-3.8-flash', { fetchImpl: allBusy as unknown as typeof fetch, retryDelayMs: 0 })).rejects.toMatchObject({ message: expect.stringMatching(/busy/), detail: expect.stringContaining('overloaded') });
+  });
+
+  it('testKey reports success or Google\'s reason', async () => {
+    const { testKey } = await import('./services/vision');
+    expect(await testKey('k', 'm', (async () => new Response('{}', { status: 200 })) as unknown as typeof fetch)).toBeNull();
+    expect(await testKey('k', 'm', (async () => new Response(JSON.stringify({ error: { message: 'API key expired' } }), { status: 400 })) as unknown as typeof fetch)).toMatch(/API key expired/);
   });
 });
 

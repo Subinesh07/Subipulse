@@ -36,8 +36,37 @@ Respond ONLY with JSON of this shape:
 If there is no food in the photo, return {"items":[],"note":"No food found"}.`;
 
 export class VisionError extends Error {
-  constructor(message: string, readonly kind: 'no-key' | 'network' | 'api' | 'parse') {
+  constructor(message: string, readonly kind: 'no-key' | 'network' | 'api' | 'parse', readonly detail?: string) {
     super(message);
+  }
+}
+
+/**
+ * Tried in order when the chosen model is overloaded, unavailable on the free tier or renamed.
+ * Model ids from Google's model list (Dec 2026); the user's own choice always goes first.
+ */
+export const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+
+/** Statuses worth trying again / with another model. 400 and 403 are key or request problems — retrying won't help. */
+const RETRYABLE = new Set([404, 408, 429, 500, 502, 503, 504]);
+
+function friendly(status: number): string {
+  if (status === 400) return 'Google rejected the request. Check your API key in Me → Photo AI.';
+  if (status === 401 || status === 403) return 'Your API key was not accepted. Create a new key at aistudio.google.com/apikey and paste it in Me → Photo AI.';
+  if (status === 404) return 'The AI model was not found — update the model name in Me → Photo AI.';
+  if (status === 429) return 'Free limit reached for now. Try again later or log by search.';
+  if (status >= 500) return "Google's AI is busy right now. Try again in a minute or log by search.";
+  return 'The AI service had a problem. Try again in a minute.';
+}
+
+/** Pulls Google's own error text (e.g. "API key not valid", "model is overloaded") for display. */
+async function googleError(res: Response): Promise<string> {
+  try {
+    const j = (await res.json()) as { error?: { message?: string; status?: string } };
+    const msg = j.error?.message?.replace(/\s+/g, ' ').trim();
+    return `${res.status}${j.error?.status ? ` ${j.error.status}` : ''}${msg ? `: ${msg.slice(0, 220)}` : ''}`;
+  } catch {
+    return String(res.status);
   }
 }
 
@@ -65,36 +94,73 @@ export function parseVisionText(text: string): PlateAnalysis {
   return { items, kcalRange: estimateRange(total), note: parsed.data.note };
 }
 
+export interface AnalyzeOptions {
+  fetchImpl?: typeof fetch;
+  /** Wait between attempts (ms). Tests pass 0. */
+  retryDelayMs?: number;
+}
+
 /**
  * Sends the photo to Google's Gemini API with the user's own key (stored only on this phone).
- * Needs internet. Errors are turned into friendly messages.
+ * Retries once on a busy server, then falls back to other current Flash models.
+ * Errors carry Google's own reason in `detail` so the screen can show it.
  */
-export async function analyzePlate(base64: string, mimeType: string, apiKey: string, model: string, fetchImpl: typeof fetch = fetch): Promise<PlateAnalysis> {
+export async function analyzePlate(base64: string, mimeType: string, apiKey: string, model: string, opts: AnalyzeOptions = {}): Promise<PlateAnalysis & { model: string }> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const delay = opts.retryDelayMs ?? 1500;
   if (!apiKey.trim()) throw new VisionError('Add your free Gemini API key in Me → Photo AI first.', 'no-key');
-  let res: Response;
+  const models = [model.trim(), ...FALLBACK_MODELS].filter((m, i, a) => m && a.indexOf(m) === i);
+  let lastStatus = 0;
+  let lastDetail = '';
+
+  for (const m of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let res: Response;
+      try {
+        res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
+            generationConfig: { responseMimeType: 'application/json' },
+          }),
+        });
+      } catch {
+        throw new VisionError('No internet connection. Photo logging needs internet — search works offline.', 'network');
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
+        if (data.promptFeedback?.blockReason) throw new VisionError('Google could not process this photo. Try another one or log by search.', 'api', `blocked: ${data.promptFeedback.blockReason}`);
+        const text = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
+        return { ...parseVisionText(text), model: m };
+      }
+      lastStatus = res.status;
+      lastDetail = `${m} → ${await googleError(res)}`;
+      if (!RETRYABLE.has(res.status)) throw new VisionError(friendly(res.status), 'api', lastDetail);
+      // Busy server: wait and retry the same model once. Not found / limit: go straight to the next model.
+      if (res.status >= 500 && attempt === 0) {
+        if (delay) await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      break;
+    }
+  }
+  throw new VisionError(friendly(lastStatus), 'api', lastDetail);
+}
+
+/** Tiny text-only call to check that a key and model work. Returns null on success or a reason. */
+export async function testKey(apiKey: string, model: string, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  if (!apiKey.trim()) return 'No key entered.';
   try {
-    res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.trim())}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-      }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word OK.' }] }] }),
     });
+    return res.ok ? null : `${friendly(res.status)} (${await googleError(res)})`;
   } catch {
-    throw new VisionError('No internet connection. Photo logging needs internet — search works offline.', 'network');
+    return 'No internet connection.';
   }
-  if (!res.ok) {
-    const hint =
-      res.status === 400 || res.status === 403 ? 'Check your API key in Me → Photo AI.'
-      : res.status === 404 ? 'The AI model name may have changed — update it in Me → Photo AI.'
-      : res.status === 429 ? 'Free limit reached for now. Try again later or log by search.'
-      : 'The AI service had a problem. Try again in a minute.';
-    throw new VisionError(hint, 'api');
-  }
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-  return parseVisionText(text);
 }
 
 /** Read a picked/taken image file, downscale to keep uploads small, return base64 without the data: prefix. */

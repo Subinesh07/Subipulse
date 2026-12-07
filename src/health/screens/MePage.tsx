@@ -7,6 +7,7 @@ import { DEFAULT_TARGETS, type Targets } from '../domain/types';
 import { PLAN_RULES } from '../data/plan';
 import { setAi, setProfile, setReminders, setTargets, type Reminders } from '../services/settings';
 import { applyReminders, remindersSupported } from '../services/reminders';
+import { testKey } from '../services/vision';
 import { deleteAll, exportAll, foodLogCsv } from '../services/data';
 import { PageHeader } from '../components/bits';
 import { useSettings } from '../components/useHealth';
@@ -219,6 +220,7 @@ function TargetsForm({ initial, onSave }: { initial: Targets; onSave: (t: Target
 function AiForm({ initialKey, initialModel, onSave }: { initialKey: string; initialModel: string; onSave: (k: string, m: string) => void }) {
   const [key, setKey] = useState(initialKey);
   const [model, setModel] = useState(initialModel);
+  const [test, setTest] = useState<{ state: 'idle' | 'busy' | 'ok' | 'bad'; msg?: string }>({ state: 'idle' });
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave(key.trim(), model.trim() || initialModel); }}>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
@@ -235,7 +237,20 @@ function AiForm({ initialKey, initialModel, onSave }: { initialKey: string; init
       <Field label="Model" hint="Google renames models now and then — if photo logging says the model changed, update this.">
         <input className={inputClass} value={model} onChange={(e) => setModel(e.target.value)} />
       </Field>
-      <p className="text-xs text-faint">The free tier has daily limits, and Google may use free-tier requests to improve its products.</p>
+      <p className="text-xs text-faint">The free tier has daily limits, and Google may use free-tier requests to improve its products. If your model is busy, the app automatically tries other current Flash models.</p>
+      <button
+        type="button"
+        disabled={test.state === 'busy' || !key.trim()}
+        onClick={async () => {
+          setTest({ state: 'busy' });
+          const err = await testKey(key, model || initialModel);
+          setTest(err ? { state: 'bad', msg: err } : { state: 'ok', msg: 'Key and model work.' });
+        }}
+        className="min-h-12 w-full rounded-2xl border border-border font-semibold disabled:opacity-40"
+      >
+        {test.state === 'busy' ? 'Testing…' : 'Test key'}
+      </button>
+      {test.msg ? <p role="status" className={`text-sm break-words ${test.state === 'ok' ? 'text-accent' : 'text-danger'}`}>{test.msg}</p> : null}
       <button type="submit" className="min-h-13 w-full rounded-2xl bg-ink font-bold text-lime">Save</button>
     </form>
   );

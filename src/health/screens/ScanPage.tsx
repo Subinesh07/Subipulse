@@ -24,7 +24,7 @@ export function ScanPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string>();
   const [state, setState] = useState<'pick' | 'loading' | 'result' | 'error'>('pick');
-  const [error, setError] = useState<{ msg: string; kind?: string }>();
+  const [error, setError] = useState<{ msg: string; kind?: string; detail?: string | undefined }>();
   const [rows, setRows] = useState<Row[]>([]);
   const [portion, setPortion] = useState(1);
   const [note, setNote] = useState<string>();
@@ -43,7 +43,7 @@ export function ScanPage() {
       setPortion(1);
       setState('result');
     } catch (e) {
-      setError(e instanceof VisionError ? { msg: e.message, kind: e.kind } : { msg: 'Could not read that photo. Try another one.' });
+      setError(e instanceof VisionError ? { msg: e.message, kind: e.kind, detail: e.detail } : { msg: 'Could not read that photo. Try another one.' });
       setState('error');
     }
   }
@@ -107,7 +107,8 @@ export function ScanPage() {
           {state === 'error' && error ? (
             <div role="alert" className="rounded-2xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
               {error.msg}
-              {error.kind === 'no-key' ? (
+              {error.detail ? <p className="mt-1.5 text-xs break-words opacity-80">Google says: {error.detail}</p> : null}
+              {error.kind === 'no-key' || (error.kind === 'api' && /key|403|401|400/.test(error.detail ?? '')) ? (
                 <button onClick={() => navigate('/health/me')} className="mt-2 block font-semibold underline">
                   Open Me → Photo AI
                 </button>
