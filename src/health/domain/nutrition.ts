@@ -31,3 +31,46 @@ export function pct(value: number, target: number): number {
   if (target <= 0) return 0;
   return Math.max(0, Math.min(100, Math.round((value / target) * 100)));
 }
+
+/** Energy from macros (Atwater factors; fibre ≈ 2 kcal/g). */
+export function atwaterKcal(n: Pick<Nutrients, 'protein' | 'carbs' | 'fat' | 'fiber'>): number {
+  return 4 * n.protein + 4 * n.carbs + 9 * n.fat + 2 * n.fiber;
+}
+
+export interface SanityResult { per100: Nutrients; fixes: string[] }
+
+/**
+ * Makes AI / label values per 100 g physically possible before the app uses them:
+ * - macros can't weigh more than the food (protein + carbs + fat + fibre ≤ 100 g per 100 g)
+ * - energy must match the macros (≤ 900 kcal/100 g; if it disagrees by >20 %, the macro energy wins)
+ * - sugar ≤ carbs, saturated fat ≤ fat; sodium, minerals and vitamin C capped at realistic maxima
+ */
+export function sanitizePer100(raw: Nutrients, opts: { fixEnergy?: boolean } = {}): SanityResult {
+  const fixEnergy = opts.fixEnergy ?? true;
+  const fixes: string[] = [];
+  const n = { ...raw };
+  for (const k of Object.keys(n) as (keyof Nutrients)[]) if (!Number.isFinite(n[k]) || n[k] < 0) n[k] = 0;
+  const mass = n.protein + n.carbs + n.fat + n.fiber;
+  if (mass > 100) {
+    const f = 100 / mass;
+    n.protein *= f; n.carbs *= f; n.fat *= f; n.fiber *= f;
+    fixes.push('macros scaled to fit 100 g');
+  }
+  if (n.sugar > n.carbs) { n.sugar = n.carbs; fixes.push('sugar capped at carbs'); }
+  if (n.satFat > n.fat) { n.satFat = n.fat; fixes.push('saturated fat capped at fat'); }
+  const atw = atwaterKcal(n);
+  if (n.kcal <= 0 && atw > 0) { n.kcal = atw; fixes.push('calories calculated from macros'); }
+  else if (fixEnergy && atw > 0 && Math.abs(n.kcal - atw) > Math.max(25, atw * 0.2)) {
+    fixes.push(`calories corrected from ${Math.round(n.kcal)} to ${Math.round(atw)} to match the macros`);
+    n.kcal = atw;
+  }
+  if (n.kcal > 900) { n.kcal = 900; fixes.push('calories capped at 900 per 100 g'); }
+  const caps: [keyof Nutrients, number][] = [['sodium', 8000], ['iron', 60], ['calcium', 2000], ['potassium', 5000], ['vitC', 1000]];
+  for (const [k, max] of caps) if (n[k] > max) { n[k] = max; fixes.push(`${k} capped`); }
+  return { per100: n, fixes };
+}
+
+/** Nutrients for `grams` of a food given per-100 g values. */
+export function fromPer100(per100: Nutrients, grams: number): Nutrients {
+  return scaleNutrients(per100, Math.max(0, grams) / 100);
+}

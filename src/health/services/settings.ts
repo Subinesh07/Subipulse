@@ -1,10 +1,18 @@
 import { z } from 'zod';
 import { db } from '../data/db';
 import { DEFAULT_TARGETS, type Targets } from '../domain/types';
+import { calcTargets, validDetails, type Activity, type Goal, type Sex } from '../domain/targets';
 
 export interface Profile {
   name: string;
   heightCm: number | null;
+  weightKg: number | null;
+  age: number | null;
+  sex: Sex;
+  activity: Activity;
+  goal: Goal;
+  /** When on, daily targets are recalculated whenever these details change. */
+  autoTargets: boolean;
   preferences: string[];
 }
 
@@ -23,6 +31,12 @@ export interface Reminders {
 export const DEFAULT_PROFILE: Profile = {
   name: 'Subinesh',
   heightCm: null,
+  weightKg: null,
+  age: null,
+  sex: 'male',
+  activity: 'active',
+  goal: 'maintain',
+  autoTargets: true,
   preferences: ['No milk', '2 eggs daily', 'Hostel food', 'Indian dishes', 'Budget friendly', 'Homemade protein balls'],
 };
 /** Fastest current model for reading a plate. Names change often — editable in Me → Photo AI. */
@@ -66,9 +80,32 @@ export async function setTargets(t: Targets) {
 }
 
 export const getProfile = () => get<Profile>('profile', DEFAULT_PROFILE);
+const profileSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  heightCm: z.number().min(120).max(230).nullable(),
+  weightKg: z.number().min(30).max(250).nullable(),
+  age: z.number().int().min(14).max(90).nullable(),
+  sex: z.enum(['male', 'female']),
+  activity: z.enum(['light', 'moderate', 'active', 'very']),
+  goal: z.enum(['lose', 'maintain', 'gain']),
+  autoTargets: z.boolean(),
+  preferences: z.array(z.string().trim().min(1).max(40)).max(20),
+});
+
+/** Saves the profile; with auto targets on and complete details, recalculates the daily targets too. */
 export async function setProfile(p: Profile) {
-  const parsed = z.object({ name: z.string().trim().min(1).max(40), heightCm: z.number().min(100).max(250).nullable(), preferences: z.array(z.string().trim().min(1).max(40)).max(20) }).parse(p);
+  const parsed = profileSchema.parse(p);
   await set('profile', parsed);
+  if (parsed.autoTargets) await recalcTargets(parsed);
+}
+
+export async function recalcTargets(p?: Profile): Promise<boolean> {
+  const profile = p ?? (await getProfile());
+  const d = { weightKg: profile.weightKg ?? undefined, heightCm: profile.heightCm ?? undefined, age: profile.age ?? undefined, sex: profile.sex, activity: profile.activity, goal: profile.goal };
+  if (!validDetails(d)) return false;
+  const cur = await getTargets();
+  await setTargets(calcTargets(d, cur).targets);
+  return true;
 }
 
 export async function getAi(): Promise<AiSettings> {

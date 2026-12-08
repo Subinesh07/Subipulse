@@ -3,15 +3,15 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, Droplet, Image as ImageIcon, Search, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { toLocalDate } from '../domain/dates';
-import { addNutrients, estimateRange, fmt, pct, scaleNutrients } from '../domain/nutrition';
+import { addNutrients, fmt, fromPer100, pct } from '../domain/nutrition';
 import { MEALS, MEAL_LABEL, ZERO, type Meal } from '../domain/types';
-import { analyzePlate, fileToBase64, VisionError, type DetectedItem } from '../services/vision';
+import { analyzePlate, fileToBase64, VisionError, type DetectedItem, type MealSource } from '../services/vision';
 import { addFoodLogs, saveMeal } from '../services/food';
 import { isNative, takePhoto } from '../services/camera';
 import { Bar, PageHeader, Pill, Stepper } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 
-type Row = DetectedItem & { qty: number };
+type Row = DetectedItem;
 const PORTIONS = [0.5, 1, 1.5, 2];
 
 export function ScanPage() {
@@ -27,6 +27,7 @@ export function ScanPage() {
   const [error, setError] = useState<{ msg: string; kind?: string; detail?: string | undefined }>();
   const [rows, setRows] = useState<Row[]>([]);
   const [portion, setPortion] = useState(1);
+  const [source, setSource] = useState<MealSource>('home');
   const [note, setNote] = useState<string>();
   const [saveName, setSaveName] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -51,10 +52,11 @@ export function ScanPage() {
       setTrying(undefined);
       const res = await analyzePlate(img.base64, img.mimeType, settings.ai.geminiKey, settings.ai.geminiModel, {
         signal: abortRef.current.signal,
+        source,
         onAttempt: (m, n) => setTrying(n > 1 ? m : undefined),
       });
       if (!res.items.length) throw new VisionError(res.note || 'No food found in the photo. Try again with the whole plate in view.', 'parse');
-      setRows(res.items.map((i) => ({ ...i, qty: 1 })));
+      setRows(res.items);
       setNote(res.note);
       setPortion(1);
       setState('result');
@@ -81,16 +83,16 @@ export function ScanPage() {
     }
   }
 
-  const factor = (r: Row) => r.qty * portion;
-  const total = rows.reduce((acc, r) => addNutrients(acc, scaleNutrients(r.nutrients, factor(r))), { ...ZERO });
-  const range = estimateRange(total.kcal);
+  // Every number is per-100 g × grams, so totals always equal the sum of the rows.
+  const gramsOf = (r: Row) => Math.round(r.grams * portion);
+  const nutr = (r: Row) => fromPer100(r.per100, gramsOf(r));
+  const total = rows.reduce((acc, r) => addNutrients(acc, nutr(r)), { ...ZERO });
   const t = settings?.targets;
 
   async function log() {
     await addFoodLogs(
       rows.map((r) => {
-        const n = scaleNutrients(r.nutrients, factor(r));
-        return { meal, name: r.name, quantity: 1, unitLabel: `${r.portion}${factor(r) !== 1 ? ` × ${factor(r)}` : ''}`, nutrients: n, kcalRange: estimateRange(n.kcal), source: 'photo' as const };
+        return { meal, name: r.name, quantity: 1, unitLabel: `${gramsOf(r)} g · ${r.portion}`, nutrients: nutr(r), source: 'photo' as const };
       }),
       date,
     );
@@ -135,6 +137,18 @@ export function ScanPage() {
               ) : null}
             </div>
           ) : null}
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1" role="group" aria-label="Where is this food from">
+            {(['home', 'hotel'] as const).map((src) => (
+              <button
+                key={src}
+                aria-pressed={source === src}
+                onClick={() => setSource(src)}
+                className={`min-h-11 rounded-xl text-sm font-semibold ${source === src ? 'bg-ink text-lime' : 'text-muted'}`}
+              >
+                {src === 'home' ? 'Homemade' : 'Hotel / outside'}
+              </button>
+            ))}
+          </div>
           <button onClick={() => pick('camera')} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink text-base font-bold text-lime">
             <Camera size={20} /> Take photo
           </button>
@@ -168,10 +182,11 @@ export function ScanPage() {
         <div className="space-y-3">
           {preview ? <img src={preview} alt="Your meal" className="aspect-[4/3] w-full rounded-[1.5rem] object-cover" /> : null}
           <section className="card p-4">
-            <p className="text-[13px] font-semibold text-muted">Total estimate</p>
+            <p className="text-[13px] font-semibold text-muted">Total estimate · {source === 'hotel' ? 'Hotel food' : 'Homemade'}</p>
             <p className="display mt-1 text-[30px] font-bold">
-              {range.low}–{range.high} <span className="text-sm font-medium text-muted">kcal</span>
+              {fmt(total.kcal, 'kcal')} <span className="text-sm font-medium text-muted">kcal</span>
             </p>
+            <p className="text-xs text-faint">Photo estimates can be off by ±20%. Fix the grams below if you know them.</p>
             <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
               <Macro label="Protein" v={total.protein} color="var(--color-protein)" />
               <Macro label="Carbs" v={total.carbs} color="var(--color-carbs)" />
@@ -204,9 +219,9 @@ export function ScanPage() {
                 </div>
                 <div className="mt-1 flex items-center justify-between">
                   <p className="text-xs text-muted">
-                    {r.portion} · ~{fmt(r.nutrients.kcal * factor(r), 'kcal')} kcal{r.confidence === 'low' ? ' · unsure' : ''}
+                    {r.portion} · {fmt(nutr(r).kcal, 'kcal')} kcal · P {fmt(nutr(r).protein)} g{r.confidence === 'low' ? ' · unsure' : ''}
                   </p>
-                  <Stepper label={`${r.name} amount`} value={r.qty} onChange={(v) => setRows((xs) => xs.map((x, j) => (j === i ? { ...x, qty: v } : x)))} step={0.5} min={0.5} max={6} format={(v) => `${v}×`} />
+                  <Stepper label={`${r.name} grams`} value={r.grams} onChange={(v) => setRows((xs) => xs.map((x, j) => (j === i ? { ...x, grams: v } : x)))} step={10} min={10} max={1500} format={(v) => `${Math.round(v * portion)} g`} />
                 </div>
               </div>
             ))}
@@ -255,7 +270,7 @@ export function ScanPage() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!saveName.trim()) return;
-                await saveMeal(saveName, rows.map((r) => ({ name: r.name, quantity: 1, unitLabel: r.portion, nutrients: scaleNutrients(r.nutrients, factor(r)) })));
+                await saveMeal(saveName, rows.map((r) => ({ name: r.name, quantity: 1, unitLabel: `${gramsOf(r)} g · ${r.portion}`, nutrients: nutr(r) })));
                 setSaveName(null);
                 toast('Saved for one-tap logging');
               }}

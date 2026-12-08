@@ -62,7 +62,7 @@ describe('today', () => {
     await user.click(await within(sheet).findByRole('button', { name: 'Add 2 boiled eggs' }));
     await waitFor(async () => expect(await db.foodLogs.count()).toBe(1));
     expect(await screen.findByText('Boiled egg')).toBeInTheDocument();
-    expect(screen.getAllByText(/156/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/143/).length).toBeGreaterThan(0);
   });
 
   it('quick calories validates input', async () => {
@@ -93,10 +93,28 @@ describe('search', () => {
     const user = userEvent.setup();
     renderAt('/health/search?meal=dinner&date=2026-12-07');
     await user.type(await screen.findByPlaceholderText(/Dosa, egg/), 'idli');
-    await user.click(await screen.findByRole('button', { name: /^Idli/ }));
+    await user.click(await screen.findByRole('button', { name: /^Idli \(homemade\)/ }));
     await user.click(screen.getByRole('button', { name: 'More servings' }));
     await user.click(screen.getByRole('button', { name: 'Add to Dinner' }));
-    await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Idli', quantity: 1.5, meal: 'dinner', date: '2026-12-07' }));
+    await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Idli (homemade)', quantity: 1.5, meal: 'dinner', date: '2026-12-07' }));
+  });
+
+  it('filters by Hotel and logs by grams', async () => {
+    const user = userEvent.setup();
+    renderAt('/health/search?meal=lunch&date=2026-12-07');
+    await user.click(await screen.findByRole('button', { name: 'Hotel' }));
+    await user.type(screen.getByPlaceholderText(/Dosa, egg/), 'biryani');
+    expect(screen.queryByRole('button', { name: /Chicken biryani \(homemade\)/ })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: /^Chicken biryani \(hotel\)/ }));
+    await user.click(screen.getByRole('button', { name: 'Enter grams' }));
+    const g = screen.getByLabelText('Grams');
+    await user.clear(g);
+    await user.type(g, '210');
+    await user.click(screen.getByRole('button', { name: 'Add to Lunch' }));
+    const { FOODS } = await import('../data/foods');
+    const b = FOODS.find((f) => f.id === 'chicken-biryani-hotel')!;
+    await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Chicken biryani (hotel)', unitLabel: '210 g', quantity: 1 }));
+    expect((await db.foodLogs.toArray())[0]!.nutrients.kcal).toBeCloseTo(b.per.kcal / 2);
   });
 });
 
@@ -105,7 +123,7 @@ describe('AI food search', () => {
   it('shows Gemini results for foods not in the local list and logs the pick', async () => {
     clearAiFoodCache();
     await setAi({ geminiKey: 'k', geminiModel: 'gemini-3.5-flash-lite' });
-    const reply = { foods: [{ name: 'Kurkure Masala Munch', brand: 'Kurkure', serving: '1 pack (35 g)', grams: 35, kcal: 190, protein: 2, carbs: 21, fat: 11 }] };
+    const reply = { foods: [{ name: 'Kurkure Masala Munch', brand: 'Kurkure', category: 'packaged', serving: '1 pack (35 g)', serving_grams: 35, per_100g: { kcal: 543, protein: 6, carbs: 60, fat: 31 } }] };
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), { status: 200 })));
     const user = userEvent.setup();
     renderAt('/health/search?meal=snack&date=2026-12-07');

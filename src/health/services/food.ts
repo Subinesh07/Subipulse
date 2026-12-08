@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db } from '../data/db';
 import { FOODS } from '../data/foods';
-import type { FoodItem } from '../data/foodTypes';
+import { normalizeFood, type FoodItem } from '../data/foodTypes';
 import { toLocalDate } from '../domain/dates';
 import { addNutrients, scaleNutrients } from '../domain/nutrition';
 import { MEALS, ZERO, type FoodLog, type FoodSource, type Meal, type Nutrients, type SavedMeal, type SavedMealItem } from '../domain/types';
@@ -62,8 +62,14 @@ export async function updateFoodLogQuantity(id: string, quantity: number) {
 }
 
 /** Log `servings` of a database food. */
-export function logFromFood(food: FoodItem, servings: number, meal: Meal, date = toLocalDate()) {
-  return addFoodLog({ meal, name: food.name, quantity: servings, unitLabel: food.serving.label, nutrients: scaleNutrients(food.per, servings), source: 'search' }, date);
+/**
+ * Logs `servings` of a food (a fraction when logging by grams: grams ÷ serving grams).
+ * When `gramsLabel` is given the entry is stored as 1 × "150 g" so later edits stay in grams.
+ */
+export function logFromFood(food: FoodItem, servings: number, meal: Meal, date = toLocalDate(), gramsLabel?: string) {
+  const nutrients = scaleNutrients(food.per, servings);
+  if (gramsLabel) return addFoodLog({ meal, name: food.name, quantity: 1, unitLabel: gramsLabel, nutrients, source: 'search' }, date);
+  return addFoodLog({ meal, name: food.name, quantity: servings, unitLabel: food.serving.label, nutrients, source: 'search' }, date);
 }
 
 export function logQuick(meal: Meal, name: string, kcal: number, protein: number, carbs = 0, fat = 0, date = toLocalDate()) {
@@ -71,14 +77,16 @@ export function logQuick(meal: Meal, name: string, kcal: number, protein: number
 }
 
 export async function allFoods(): Promise<FoodItem[]> {
-  const mine = await db.customFoods.toArray();
+  const mine = (await db.customFoods.toArray()).map((f) => ({ ...normalizeFood(f), mine: true }));
   const overridden = new Set(mine.map((m) => m.id));
   return [...mine, ...FOODS.filter((f) => !overridden.has(f.id))];
 }
 
-export async function saveCustomFood(food: Omit<FoodItem, 'id' | 'category'> & { id?: string }) {
+export async function saveCustomFood(food: Omit<FoodItem, 'id' | 'category'> & { id?: string; category?: FoodItem['category'] }) {
   const name = z.string().trim().min(1).max(80).parse(food.name);
-  const row: FoodItem = { ...food, name, id: food.id ?? `mine-${crypto.randomUUID()}`, category: 'mine', per: nutrientsSchema.parse(food.per) };
+  const { ai: _ai, ...rest } = food;
+  void _ai;
+  const row: FoodItem = { ...rest, name, id: food.id ?? `mine-${crypto.randomUUID()}`, category: food.category ?? 'home', mine: true, per: nutrientsSchema.parse(food.per) };
   await db.customFoods.put(row);
   return row;
 }
@@ -101,22 +109,37 @@ export function logSavedMeal(m: SavedMeal, meal: Meal, date = toLocalDate()) {
   return addFoodLogs(m.items.map((i) => ({ meal, name: i.name, quantity: i.quantity, unitLabel: i.unitLabel, nutrients: i.nutrients, source })), date);
 }
 
-/** First launch: saved meals matching Subinesh's food preferences. Idempotent. */
-export async function seedDefaults() {
-  const done = await db.settings.get('seeded');
-  if (done) return;
-  const byId = (id: string) => FOODS.find((f) => f.id === id)!;
-  const item = (id: string, qty: number): SavedMealItem => {
-    const f = byId(id);
+const SEED_VERSION = 2;
+const SEED_MEALS: { name: string; items: [string, number][] }[] = [
+  { name: '2 boiled eggs', items: [['boiled-egg', 2]] },
+  { name: 'Protein balls × 2', items: [['protein-ball-homemade', 2]] },
+  { name: 'Hostel thali', items: [['hostel-thali-rice-sambar-poriyal-rasam-curd', 1]] },
+  { name: 'Chapati × 3 + dal', items: [['chapati-homemade', 3], ['dal-toor-homemade', 1]] },
+];
+
+function seedMealItems(items: [string, number][]): SavedMealItem[] {
+  return items.map(([id, qty]) => {
+    const f = FOODS.find((x) => x.id === id);
+    if (!f) throw new Error(`Seed food missing: ${id}`);
     return { name: f.name, quantity: qty, unitLabel: f.serving.label, nutrients: scaleNutrients(f.per, qty) };
-  };
+  });
+}
+
+/**
+ * First launch: saved meals matching Subinesh's food preferences.
+ * On upgrade (new SEED_VERSION) the default meals are recalculated with the corrected food values;
+ * meals the user created are never touched. Idempotent.
+ */
+export async function seedDefaults() {
+  const row = await db.settings.get('seeded');
+  const version = row?.value === true ? 1 : typeof row?.value === 'number' ? row.value : 0;
+  if (version >= SEED_VERSION) return;
   await db.transaction('rw', db.savedMeals, db.settings, async () => {
-    await db.savedMeals.bulkAdd([
-      { id: crypto.randomUUID(), name: '2 boiled eggs', items: [item('boiled-egg', 2)], createdAt: now() },
-      { id: crypto.randomUUID(), name: 'Protein balls × 2', items: [item('protein-ball-homemade', 2)], createdAt: now() },
-      { id: crypto.randomUUID(), name: 'Hostel thali', items: [item('hostel-thali-rice-dal-poriyal-curd', 1)], createdAt: now() },
-      { id: crypto.randomUUID(), name: 'Chapati × 3 + dal', items: [item('chapati', 3), item('dal-toor', 1)], createdAt: now() },
-    ]);
-    await db.settings.put({ key: 'seeded', value: true });
+    for (const m of SEED_MEALS) {
+      const existing = await db.savedMeals.where('name').equals(m.name).first();
+      if (version > 0 && !existing) continue; // user deleted a default meal: don't bring it back
+      await db.savedMeals.put({ id: existing?.id ?? crypto.randomUUID(), name: m.name, items: seedMealItems(m.items), createdAt: existing?.createdAt ?? now() });
+    }
+    await db.settings.put({ key: 'seeded', value: SEED_VERSION });
   });
 }

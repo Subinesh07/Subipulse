@@ -1,14 +1,19 @@
 import { z } from 'zod';
-import { estimateRange } from '../domain/nutrition';
+import { estimateRange, fromPer100, sanitizePer100, scaleNutrients } from '../domain/nutrition';
 import type { Nutrients } from '../domain/types';
 
-/** One food the model sees on the plate. Nutrients are for the estimated portion. */
+/** One food the model sees on the plate. */
 export interface DetectedItem {
   name: string;
   portion: string;
+  /** Estimated weight on the plate, as served. The user can change it. */
   grams: number;
+  /** Values per 100 g as served, after sanity checks. */
+  per100: Nutrients;
+  /** Nutrients for `grams` (= per100 × grams / 100). */
   nutrients: Nutrients;
   confidence: 'high' | 'medium' | 'low';
+  fixes: string[];
 }
 
 export interface PlateAnalysis {
@@ -17,22 +22,41 @@ export interface PlateAnalysis {
   note?: string | undefined;
 }
 
-const num = z.coerce.number().min(0).catch(0);
+export type MealSource = 'home' | 'hotel';
+
+const num = z.coerce.number().min(0).max(100000).catch(0);
+const per100Schema = z.object({
+  kcal: num, protein: num, carbs: num, fat: num, fiber: num, sugar: num, saturated_fat: num,
+  sodium_mg: num, iron_mg: num, calcium_mg: num, potassium_mg: num, vitamin_c_mg: num,
+}).partial().catch({});
 const itemSchema = z.object({
   name: z.string().min(1).max(120),
   portion: z.string().max(80).catch('1 serving'),
   grams: num,
-  kcal: num, protein: num, carbs: num, fat: num, fiber: num, sugar: num, saturated_fat: num,
-  sodium_mg: num, iron_mg: num, calcium_mg: num, potassium_mg: num, vitamin_c_mg: num,
+  per_100g: per100Schema.optional(),
   confidence: z.enum(['high', 'medium', 'low']).catch('medium'),
-});
+}).passthrough();
 const responseSchema = z.object({ items: z.array(itemSchema).max(20), note: z.string().max(300).optional() });
 
-export const PROMPT = `You are a nutrition estimator for Indian and international food.
-Look at the photo and list every distinct food item you can see.
-For each item estimate the portion actually on the plate and its nutrients for THAT portion.
+type RawNutr = z.infer<typeof per100Schema>;
+export function toNutrients(r: RawNutr): Nutrients {
+  return {
+    kcal: r.kcal ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0, fiber: r.fiber ?? 0, sugar: r.sugar ?? 0,
+    satFat: r.saturated_fat ?? 0, sodium: r.sodium_mg ?? 0, iron: r.iron_mg ?? 0, calcium: r.calcium_mg ?? 0,
+    potassium: r.potassium_mg ?? 0, vitC: r.vitamin_c_mg ?? 0,
+  };
+}
+
+const NUTR_JSON = '{"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"saturated_fat":0,"sodium_mg":0,"iron_mg":0,"calcium_mg":0,"potassium_mg":0,"vitamin_c_mg":0}';
+
+export const PROMPT = (source: MealSource) => `You are a careful nutrition estimator for Indian and international food.
+This meal is ${source === 'hotel' ? 'from a hotel/restaurant: assume restaurant cooking with more oil, ghee, butter and salt than home cooking, and restaurant portion sizes' : 'homemade: assume normal home cooking with moderate oil and salt'}.
+List every distinct food item in the photo. For each item:
+- "grams": your best estimate of the item's weight on the plate, as served (cooked).
+- "per_100g": nutrients PER 100 GRAMS of the item as served (NOT for the whole portion). Include cooking oil and salt in these values.
+Use standard food-composition values (IFCT 2017 / USDA). Calories must agree with the macros (4 kcal/g protein and carbs, 9 kcal/g fat).
 Respond ONLY with JSON of this shape:
-{"items":[{"name":"","portion":"e.g. 2 pieces / 1 bowl","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"saturated_fat":0,"sodium_mg":0,"iron_mg":0,"calcium_mg":0,"potassium_mg":0,"vitamin_c_mg":0,"confidence":"high|medium|low"}],"note":"optional short tip"}
+{"items":[{"name":"","portion":"e.g. 2 idli / 1 bowl","grams":0,"per_100g":${NUTR_JSON},"confidence":"high|medium|low"}],"note":"optional short tip"}
 If there is no food in the photo, return {"items":[],"note":"No food found"}.`;
 
 export class VisionError extends Error {
@@ -95,16 +119,21 @@ export function parseVisionText(text: string): PlateAnalysis {
   }
   const parsed = responseSchema.safeParse(raw);
   if (!parsed.success) throw new VisionError('The AI reply was incomplete. Try again or log it by search.', 'parse');
-  const items: DetectedItem[] = parsed.data.items.map((i) => ({
-    name: i.name,
-    portion: i.portion,
-    grams: i.grams,
-    confidence: i.confidence,
-    nutrients: {
-      kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, fiber: i.fiber, sugar: i.sugar, satFat: i.saturated_fat,
-      sodium: i.sodium_mg, iron: i.iron_mg, calcium: i.calcium_mg, potassium: i.potassium_mg, vitC: i.vitamin_c_mg,
-    },
-  }));
+  const items: DetectedItem[] = [];
+  for (const i of parsed.data.items) {
+    const grams = Math.min(2000, i.grams);
+    let p100: Nutrients;
+    if (i.per_100g && Object.keys(i.per_100g).length) p100 = toNutrients(i.per_100g);
+    else {
+      // Older reply shape: values for the whole portion → convert to per 100 g.
+      const flat = toNutrients(per100Schema.parse(i));
+      if (grams <= 0) continue;
+      p100 = scaleNutrients(flat, 100 / grams);
+    }
+    if (grams <= 0) continue;
+    const { per100, fixes } = sanitizePer100(p100);
+    items.push({ name: i.name, portion: i.portion, grams, per100, nutrients: fromPer100(per100, grams), confidence: i.confidence, fixes });
+  }
   const total = items.reduce((s, i) => s + i.nutrients.kcal, 0);
   return { items, kcalRange: estimateRange(total), note: parsed.data.note };
 }
@@ -126,8 +155,8 @@ export interface AnalyzeOptions {
  * Each request has a time limit; busy servers get one retry; then other fast models are tried.
  * Errors carry Google's own reason in `detail` so the screen can show it.
  */
-export async function analyzePlate(base64: string, mimeType: string, apiKey: string, model: string, opts: AnalyzeOptions = {}): Promise<PlateAnalysis & { model: string }> {
-  const r = await askGemini([{ text: PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }], apiKey, model, opts);
+export async function analyzePlate(base64: string, mimeType: string, apiKey: string, model: string, opts: AnalyzeOptions & { source?: MealSource } = {}): Promise<PlateAnalysis & { model: string }> {
+  const r = await askGemini([{ text: PROMPT(opts.source ?? 'home') }, { inline_data: { mime_type: mimeType, data: base64 } }], apiKey, model, opts);
   return { ...parseVisionText(r.text), model: r.model };
 }
 

@@ -7,20 +7,30 @@ test('launcher → health → log a saved meal → see it on Today', async ({ pa
   const sheet = page.getByRole('dialog', { name: 'Log food' });
   await sheet.getByRole('button', { name: 'Lunch' }).click();
   await sheet.getByRole('button', { name: 'Add Hostel thali' }).click();
-  await expect(page.getByText('Hostel thali (rice, dal, poriyal, curd)')).toBeVisible();
+  await expect(page.getByText('Hostel thali (rice, sambar, poriyal, rasam, curd)')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Hostel thali (rice, dal, poriyal, curd)')).toBeVisible();
+  await expect(page.getByText('Hostel thali (rice, sambar, poriyal, rasam, curd)')).toBeVisible();
 });
 
 test('search and log a food with servings', async ({ page }) => {
   await page.goto('/#/health/search?meal=breakfast');
   await page.getByPlaceholder(/Dosa, egg/).fill('idli');
-  await page.getByRole('button', { name: /^Idli/ }).click();
+  await page.getByRole('button', { name: /^Idli \(homemade\)/ }).click();
   await page.getByRole('button', { name: 'More servings' }).click();
   await page.getByRole('button', { name: 'More servings' }).click();
   await page.getByRole('button', { name: 'Add to Breakfast' }).click();
   await expect(page.getByText(/^Idli/).first()).toBeVisible();
   await expect(page.getByText('× 2')).toBeVisible();
+});
+
+test('profile details calculate targets', async ({ page }) => {
+  await page.goto('/#/health/me');
+  await page.getByLabel('Weight (kg)').fill('65');
+  await page.getByLabel('Height (cm)').fill('175');
+  await page.getByLabel('Age').fill('22');
+  await page.getByLabel('Age').blur();
+  await expect(page.getByText('2,830 kcal')).toBeVisible();
+  await expect(page.getByText('91–117 g').first()).toBeVisible();
 });
 
 test('train: log a set and see it saved', async ({ page }) => {

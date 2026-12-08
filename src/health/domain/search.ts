@@ -1,13 +1,15 @@
-import type { FoodItem } from '../data/foodTypes';
+import type { FoodCategory, FoodItem } from '../data/foodTypes';
+
+export type FoodFilter = FoodCategory | 'all' | 'mine';
 
 function norm(s: string) {
   return s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Simple ranked search: exact/prefix on name > word prefix > alias > substring. */
-export function searchFoods(foods: readonly FoodItem[], query: string, category?: FoodItem['category'] | 'all', limit = 30): FoodItem[] {
+export function searchFoods(foods: readonly FoodItem[], query: string, category: FoodFilter = 'all', limit = 40): FoodItem[] {
   const q = norm(query);
-  const pool = category && category !== 'all' ? foods.filter((f) => f.category === category) : foods;
+  const pool = category === 'all' ? foods : category === 'mine' ? foods.filter((f) => f.mine) : foods.filter((f) => f.category === category);
   if (!q) return pool.slice(0, limit);
   const scored: { f: FoodItem; score: number }[] = [];
   for (const f of pool) {

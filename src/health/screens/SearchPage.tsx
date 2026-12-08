@@ -4,10 +4,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search as SearchIcon, Sparkles } from 'lucide-react';
 import { Field, Sheet, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
-import type { FoodItem } from '../data/foodTypes';
+import { CATEGORY_LABEL, type FoodCategory, type FoodItem } from '../data/foodTypes';
 import { toLocalDate } from '../domain/dates';
 import { fmt } from '../domain/nutrition';
-import { searchFoods } from '../domain/search';
+import { searchFoods, type FoodFilter } from '../domain/search';
 import { MEALS, MEAL_LABEL, ZERO, type Meal } from '../domain/types';
 import { allFoods, logFromFood, saveCustomFood } from '../services/food';
 import { PageHeader, Pill, Stepper } from '../components/bits';
@@ -15,9 +15,10 @@ import { useSettings } from '../components/useHealth';
 import { searchFoodsAI } from '../services/aiFoods';
 import { VisionError } from '../services/vision';
 
-const CATS: { id: FoodItem['category'] | 'all'; label: string }[] = [
+const CATS: { id: FoodFilter; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'indian', label: 'Indian' },
+  { id: 'home', label: 'Homemade' },
+  { id: 'hotel', label: 'Hotel' },
   { id: 'basic', label: 'Basics' },
   { id: 'packaged', label: 'Packaged' },
   { id: 'mine', label: 'My foods' },
@@ -31,9 +32,11 @@ export function SearchPage() {
   const toast = useToast();
   const foods = useLiveQuery(allFoods, []);
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState<FoodItem['category'] | 'all'>('all');
+  const [cat, setCat] = useState<FoodFilter>('all');
   const [sel, setSel] = useState<FoodItem | null>(null);
   const [servings, setServings] = useState(1);
+  const [byGrams, setByGrams] = useState(false);
+  const [grams, setGrams] = useState('');
   const [creating, setCreating] = useState(false);
   const results = useMemo(() => (foods ? searchFoods(foods, q, cat) : []), [foods, q, cat]);
   const settings = useSettings();
@@ -65,7 +68,16 @@ export function SearchPage() {
   }, [q, cat, hasKey, settings?.ai.geminiKey, settings?.ai.geminiModel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => aiAbort.current?.abort(), []);
   const localIds = new Set(results.map((r) => r.name.toLowerCase()));
-  const aiFoods = ai.foods.filter((f) => !localIds.has(f.name.toLowerCase()));
+  const aiFoods = ai.foods.filter((f) => !localIds.has(f.name.toLowerCase()) && (cat === 'all' || f.category === cat));
+  const gramsNum = Number(grams);
+  const canGrams = Boolean(sel && sel.serving.grams > 0);
+  const factor = sel && byGrams && canGrams ? (gramsNum > 0 ? gramsNum / sel.serving.grams : 0) : servings;
+  const pick = (f: FoodItem) => {
+    setSel(f);
+    setServings(1);
+    setByGrams(false);
+    setGrams(f.serving.grams > 0 ? String(Math.round(f.serving.grams)) : '');
+  };
 
   return (
     <div className="pt-safe mx-auto min-h-dvh max-w-md px-4 pt-4 pb-56">
@@ -96,17 +108,16 @@ export function SearchPage() {
         {results.map((f) => (
           <button
             key={f.id}
-            onClick={() => {
-              setSel(f);
-              setServings(1);
-            }}
+            onClick={() => pick(f)}
             className={`flex w-full items-center gap-3 rounded-[1.1rem] bg-surface p-3 text-left ${sel?.id === f.id ? 'border-2 border-ink' : 'border border-border'}`}
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold">{f.name}</span>
-              <span className="block text-xs text-muted">{f.serving.label}</span>
+              <span className="block text-xs text-muted">
+                {CATEGORY_LABEL[f.category]} · {f.serving.label}
+              </span>
               <span className="mt-0.5 block text-xs text-faint">
-                ~{fmt(f.per.kcal, 'kcal')} kcal · P {fmt(f.per.protein)} · C {fmt(f.per.carbs)} · F {fmt(f.per.fat)}
+                {fmt(f.per.kcal, 'kcal')} kcal · P {fmt(f.per.protein)} g · C {fmt(f.per.carbs)} g · F {fmt(f.per.fat)} g · Na {fmt(f.per.sodium, 'mg')} mg
               </span>
             </span>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2">
@@ -137,17 +148,16 @@ export function SearchPage() {
             {aiFoods.map((f) => (
               <button
                 key={f.id}
-                onClick={() => {
-                  setSel(f);
-                  setServings(1);
-                }}
+                onClick={() => pick(f)}
                 className={`flex w-full items-center gap-3 rounded-[1.1rem] bg-surface p-3 text-left ${sel?.id === f.id ? 'border-2 border-ink' : 'border border-border'}`}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold">{f.name}</span>
-                  <span className="block text-xs text-muted">{f.serving.label}</span>
+                  <span className="block text-xs text-muted">
+                {CATEGORY_LABEL[f.category]} · {f.serving.label}
+              </span>
                   <span className="mt-0.5 block text-xs text-faint">
-                    ~{fmt(f.per.kcal, 'kcal')} kcal · P {fmt(f.per.protein)} · C {fmt(f.per.carbs)} · F {fmt(f.per.fat)}
+                    {fmt(f.per.kcal, 'kcal')} kcal · P {fmt(f.per.protein)} g · C {fmt(f.per.carbs)} g · F {fmt(f.per.fat)} g · Na {fmt(f.per.sodium, 'mg')} mg
                   </span>
                 </span>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2">
@@ -171,23 +181,39 @@ export function SearchPage() {
             <div className="min-w-0">
               <p className="truncate text-base font-bold">{sel.name}</p>
               <p className="text-[13px] text-muted">
-                {fmt(sel.per.kcal * servings, 'kcal')} kcal · {fmt(sel.per.protein * servings)} g protein
+                {fmt(sel.per.kcal * factor, 'kcal')} kcal · {fmt(sel.per.protein * factor)} g protein · {fmt(sel.per.sodium * factor, 'mg')} mg sodium
               </p>
             </div>
-            <Stepper label="servings" value={servings} onChange={setServings} step={0.5} min={0.5} max={20} />
+            {byGrams && canGrams ? (
+              <label className="flex items-center gap-1.5 text-sm font-semibold">
+                <span className="sr-only">Grams</span>
+                <input aria-label="Grams" inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value.replace(/[^\d.]/g, ''))} className="h-11 w-20 rounded-xl border border-border bg-surface-2 px-2 text-center text-base" />
+                g
+              </label>
+            ) : (
+              <Stepper label="servings" value={servings} onChange={setServings} step={0.5} min={0.5} max={20} />
+            )}
           </div>
-          <p className="mt-1 text-xs text-faint">1 = {sel.serving.label}</p>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-faint">
+            <span className="min-w-0 truncate">1 serving = {sel.serving.label}{sel.serving.grams > 0 && !/\d+\s*g\b/.test(sel.serving.label) ? ` (${Math.round(sel.serving.grams)} g)` : ''}</span>
+            {canGrams ? (
+              <button onClick={() => setByGrams(!byGrams)} className="shrink-0 font-semibold text-accent">
+                {byGrams ? 'Use servings' : 'Enter grams'}
+              </button>
+            ) : null}
+          </div>
+          {sel.source ? <p className="mt-1 text-[11px] text-faint">Source: {sel.source}{sel.note ? ` — ${sel.note}` : ''}</p> : null}
           <button
             onClick={async () => {
+              if (!(factor > 0)) return toast('Enter how many grams');
               let food = sel;
-              if (sel.category === 'ai') {
+              if (sel.ai) {
                 // Keep it for next time (offline), under My foods.
-                const { id: _id, category: _c, ...rest } = sel;
+                const { id: _id, ...rest } = sel;
                 void _id;
-                void _c;
                 food = await saveCustomFood({ ...rest, id: sel.id.replace(/^ai-/, 'mine-ai-') });
               }
-              await logFromFood(food, servings, meal, date);
+              await logFromFood(food, factor, meal, date, byGrams && canGrams ? `${fmt(gramsNum)} g` : undefined);
               toast(`${sel.name} added`);
               navigate('/health');
             }}
@@ -205,8 +231,7 @@ export function SearchPage() {
             setCreating(false);
             setCat('mine');
             setQ('');
-            setSel(f);
-            setServings(1);
+            pick(f);
             toast('Saved to My foods');
           }}
         />
@@ -217,10 +242,14 @@ export function SearchPage() {
 
 function CustomFoodForm({ initialName, onSaved }: { initialName: string; onSaved: (f: FoodItem) => void }) {
   const [name, setName] = useState(initialName);
+  const [category, setCategory] = useState<FoodCategory>('home');
   const [label, setLabel] = useState('1 serving');
-  const [v, setV] = useState({ kcal: '', protein: '', carbs: '', fat: '', fiber: '' });
+  const [gramsStr, setGramsStr] = useState('');
+  const [v, setV] = useState({ kcal: '', protein: '', carbs: '', fat: '', fiber: '', sodium: '' });
   const [error, setError] = useState<string>();
   const num = (s: string) => (s.trim() === '' ? 0 : Number(s));
+  const macroKcal = 4 * num(v.protein) + 4 * num(v.carbs) + 9 * num(v.fat);
+  const kcalOff = num(v.kcal) > 0 && macroKcal > 0 && Math.abs(num(v.kcal) - macroKcal) > Math.max(25, macroKcal * 0.25);
   return (
     <form
       className="space-y-3"
@@ -230,7 +259,14 @@ function CustomFoodForm({ initialName, onSaved }: { initialName: string; onSaved
         const kcal = num(v.kcal);
         if (!(kcal > 0)) return setError('Calories are required');
         try {
-          const f = await saveCustomFood({ name, aliases: [], serving: { label: label || '1 serving', grams: 0 }, per: { ...ZERO, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fiber: num(v.fiber) } });
+          const f = await saveCustomFood({
+            name,
+            category,
+            aliases: [],
+            serving: { label: label || '1 serving', grams: num(gramsStr) },
+            per: { ...ZERO, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fiber: num(v.fiber), sodium: num(v.sodium) },
+            source: 'Entered by you',
+          });
           onSaved(f);
         } catch {
           setError('Check the numbers — they look out of range.');
@@ -240,21 +276,34 @@ function CustomFoodForm({ initialName, onSaved }: { initialName: string; onSaved
       <Field label="Name">
         <input className={inputClass} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Serving" hint="e.g. 1 ball, 1 bowl, 100 g">
-        <input className={inputClass} value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} />
-      </Field>
+      <div className="flex gap-1.5" role="group" aria-label="Type">
+        {(['home', 'hotel', 'packaged', 'basic'] as const).map((c) => (
+          <Pill key={c} active={category === c} onClick={() => setCategory(c)}>
+            {CATEGORY_LABEL[c]}
+          </Pill>
+        ))}
+      </div>
+      <div className="grid grid-cols-[1fr_6rem] gap-2">
+        <Field label="Serving" hint="e.g. 1 ball, 1 bowl">
+          <input className={inputClass} value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} />
+        </Field>
+        <Field label="Weight (g)" hint="optional">
+          <input className={inputClass} inputMode="decimal" value={gramsStr} onChange={(e) => setGramsStr(e.target.value.replace(/[^\d.]/g, ''))} />
+        </Field>
+      </div>
       <div className="grid grid-cols-3 gap-2">
-        {(['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
-          <Field key={k} label={k === 'kcal' ? 'kcal' : `${k} (g)`}>
+        {(['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sodium'] as const).map((k) => (
+          <Field key={k} label={k === 'kcal' ? 'kcal' : k === 'sodium' ? 'sodium (mg)' : `${k} (g)`}>
             <input className={inputClass} inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value.replace(/[^\d.]/g, '') })} />
           </Field>
         ))}
       </div>
+      {kcalOff ? <p className="rounded-xl bg-[#FFF4E0] p-2.5 text-xs text-[#6A4300]">Heads up: these macros add up to about {Math.round(macroKcal)} kcal, not {num(v.kcal)}. Double-check the label.</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <button type="submit" className="min-h-13 w-full rounded-2xl bg-ink font-bold text-lime">
         Save food
       </button>
-      <p className="text-xs text-faint">Values are per serving.</p>
+      <p className="text-xs text-faint">Values are per serving. On a packet label, use the “per serving” column — or multiply the per-100 g values by the weight ÷ 100.</p>
     </form>
   );
 }

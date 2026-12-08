@@ -5,7 +5,8 @@ import { Field, Sheet, Skeleton, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { DEFAULT_TARGETS, type Targets } from '../domain/types';
 import { PLAN_RULES } from '../data/plan';
-import { setAi, setProfile, setReminders, setTargets, type Reminders } from '../services/settings';
+import { getProfile, setAi, setProfile, setReminders, setTargets, type Reminders } from '../services/settings';
+import { ACTIVITY, GOAL, calcTargets, validDetails, type Activity, type Goal } from '../domain/targets';
 import { applyReminders, remindersSupported } from '../services/reminders';
 import { testKey } from '../services/vision';
 import { deleteAll, exportAll, foodLogCsv, restoreBackup } from '../services/data';
@@ -22,6 +23,8 @@ export function MePage() {
   const [newPref, setNewPref] = useState('');
   const [name, setName] = useState('');
   const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [age, setAge] = useState('');
   const restoreRef = useRef<HTMLInputElement>(null);
   const [restoreMsg, setRestoreMsg] = useState<{ ok: boolean; text: string }>();
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
@@ -42,23 +45,32 @@ export function MePage() {
     }
   }
 
+  const loaded = useRef(false);
   useEffect(() => {
-    if (s) {
+    // Fill the text boxes once; afterwards they belong to the user (saving one must not wipe another mid-typing).
+    if (s && !loaded.current) {
+      loaded.current = true;
       setName(s.profile.name);
       setHeight(s.profile.heightCm ? String(s.profile.heightCm) : '');
+      setWeight(s.profile.weightKg ? String(s.profile.weightKg) : '');
+      setAge(s.profile.age ? String(s.profile.age) : '');
     }
-  }, [s?.profile.name, s?.profile.heightCm]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s?.profile.name, s?.profile.heightCm, s?.profile.weightKg, s?.profile.age]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!s) return <Skeleton className="h-64 w-full" />;
   const t = s.targets;
 
   async function saveProfile(patch: Partial<NonNullable<typeof s>["profile"]>) {
     try {
-      await setProfile({ ...s!.profile, ...patch });
+      await setProfile({ ...(await getProfile()), ...patch });
     } catch {
-      toast('Check the value', 'error');
+      toast('Check the value — weight 30–250 kg, height 120–230 cm, age 14–90', 'error');
     }
   }
+  const p = s.profile;
+  const details = { weightKg: p.weightKg ?? undefined, heightCm: p.heightCm ?? undefined, age: p.age ?? undefined, sex: p.sex, activity: p.activity, goal: p.goal };
+  const calc = validDetails(details) ? calcTargets(details, t) : null;
+  const numOrNull = (v: string) => (v.trim() === '' ? null : Number(v));
 
   async function toggleReminder(key: keyof Omit<Reminders, 'sleepTime'>) {
     const next = { ...s!.reminders, [key]: !s!.reminders[key] };
@@ -80,20 +92,38 @@ export function MePage() {
       </section>
 
       <section className="card space-y-3 p-4">
-        <p className="text-[13px] font-semibold text-muted">Profile</p>
-        <div className="grid grid-cols-[1fr_110px] gap-2">
-          <Field label="Name">
-            <input className={inputClass} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && saveProfile({ name: name.trim() })} />
+        <p className="text-[13px] font-semibold text-muted">Your details</p>
+        <Field label="Name">
+          <input className={inputClass} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && saveProfile({ name: name.trim() })} />
+        </Field>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="Weight (kg)">
+            <input className={inputClass} inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.]/g, ''))} onBlur={() => saveProfile({ weightKg: numOrNull(weight) })} />
           </Field>
           <Field label="Height (cm)">
-            <input className={inputClass} inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value.replace(/\D/g, ''))} onBlur={() => saveProfile({ heightCm: height ? Number(height) : null })} />
+            <input className={inputClass} inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value.replace(/\D/g, ''))} onBlur={() => saveProfile({ heightCm: numOrNull(height) })} />
+          </Field>
+          <Field label="Age">
+            <input className={inputClass} inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, ''))} onBlur={() => saveProfile({ age: numOrNull(age) })} />
           </Field>
         </div>
+        <Choice label="Sex" value={p.sex} options={[['male', 'Male'], ['female', 'Female']]} onChange={(v) => saveProfile({ sex: v })} />
+        <Choice label="Activity" value={p.activity} options={(Object.keys(ACTIVITY) as Activity[]).map((k) => [k, ACTIVITY[k].label])} onChange={(v) => saveProfile({ activity: v })} />
+        <p className="-mt-1.5 text-xs text-faint">{ACTIVITY[p.activity].hint}</p>
+        <Choice label="Goal" value={p.goal} options={(Object.keys(GOAL) as Goal[]).map((k) => [k, GOAL[k].label])} onChange={(v) => saveProfile({ goal: v })} />
+        <label className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 p-3 text-sm">
+          <span>
+            <span className="block font-semibold">Calculate targets from these</span>
+            <span className="block text-xs text-muted">Updates calories, protein, carbs, fat, fibre and water when you change them</span>
+          </span>
+          <input type="checkbox" className="h-5 w-5 accent-[var(--color-accent)]" checked={p.autoTargets} onChange={(e) => saveProfile({ autoTargets: e.target.checked })} />
+        </label>
+        {!calc ? <p className="text-xs text-muted">Enter weight, height and age to calculate your targets.</p> : null}
       </section>
 
       <section className="card p-4">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-semibold text-muted">Daily targets</p>
+          <p className="text-[13px] font-semibold text-muted">Daily targets {p.autoTargets && calc ? '· calculated' : '· set by you'}</p>
           <button onClick={() => setTargetsOpen(true)} className="rounded-xl bg-surface-2 px-3 py-2 text-xs font-semibold">Edit</button>
         </div>
         <Row k="Calories" v={`${t.kcal.toLocaleString('en-IN')} kcal`} />
@@ -102,6 +132,17 @@ export function MePage() {
         <Row k="Water" v={`${t.waterMl / 1000} L`} />
         <Row k="Fibre" v={`${t.fiber} g`} />
         <Row k="Sodium limit" v={`${t.sodiumMax.toLocaleString('en-IN')} mg`} />
+        {calc ? (
+          <details className="mt-2 text-xs text-muted">
+            <summary className="cursor-pointer font-semibold text-accent">How these are calculated</summary>
+            <div className="mt-2 space-y-1 leading-relaxed">
+              <p>Resting burn (Mifflin-St Jeor): <b>{calc.bmr.toLocaleString('en-IN')} kcal</b>. × {ACTIVITY[p.activity].factor} for activity = <b>{calc.tdee.toLocaleString('en-IN')} kcal</b> maintenance{GOAL[p.goal].delta ? `, ${GOAL[p.goal].delta > 0 ? '+' : ''}${GOAL[p.goal].delta} for ${GOAL[p.goal].label.toLowerCase()}` : ''}.</p>
+              <p>Protein 1.4–1.8 g per kg body weight · fat 27% of calories · carbs fill the rest.</p>
+              <p>Fibre 14 g per 1000 kcal · water 35 ml per kg · sodium under 2000 mg (WHO; 1 tsp salt ≈ 2300 mg sodium).</p>
+              <p>BMI {calc.bmi}.{!p.autoTargets ? ' Auto-calculate is off — turn it on above to apply these.' : ''}</p>
+            </div>
+          </details>
+        ) : null}
       </section>
 
       <section className="card p-4">
@@ -189,7 +230,7 @@ export function MePage() {
       <p className="pb-2 text-center text-xs text-faint">SubiPulse 1.0</p>
 
       <Sheet open={targetsOpen} onClose={() => setTargetsOpen(false)} title="Daily targets">
-        <TargetsForm initial={t} onSave={async (next) => { try { await setTargets(next); setTargetsOpen(false); toast('Targets saved'); } catch { toast('Check the numbers (max must be ≥ min)', 'error'); } }} />
+        <TargetsForm initial={t} onSave={async (next) => { try { await setTargets(next); const cur = await getProfile(); if (cur.autoTargets) await setProfile({ ...cur, autoTargets: false }); setTargetsOpen(false); toast('Targets saved — auto-calculate turned off'); } catch { toast('Check the numbers (max must be ≥ min)', 'error'); } }} />
       </Sheet>
       <Sheet open={aiOpen} onClose={() => setAiOpen(false)} title="Photo AI setup">
         <AiForm initialKey={s.ai.geminiKey} initialModel={s.ai.geminiModel} onSave={async (k, m) => { await setAi({ geminiKey: k, geminiModel: m }); setAiOpen(false); toast('Saved'); }} />
@@ -197,6 +238,21 @@ export function MePage() {
       <Sheet open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete everything?">
         <DeleteForm onConfirm={async () => { await deleteAll(); setDeleteOpen(false); toast('All data deleted'); }} />
       </Sheet>
+    </div>
+  );
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold text-muted">{label}</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+        {options.map(([v, l]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-10 rounded-xl px-3 text-sm font-semibold ${value === v ? 'bg-ink text-lime' : 'bg-surface-2 text-muted'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

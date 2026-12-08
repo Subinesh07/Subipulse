@@ -34,7 +34,7 @@ describe('food database', () => {
   it('search ranks name matches and finds Tamil aliases', () => {
     expect(searchFoods(FOODS, 'dosa')[0]?.name).toMatch(/dosa/i);
     expect(searchFoods(FOODS, 'muttai').some((f) => f.id === 'boiled-egg')).toBe(true);
-    expect(searchFoods(FOODS, 'paruppu')[0]?.id).toBe('dal-toor');
+    expect(searchFoods(FOODS, 'paruppu')[0]?.id).toMatch(/^dal-toor-(homemade|hotel)$/);
     expect(searchFoods(FOODS, 'zzzz')).toHaveLength(0);
   });
 });
@@ -66,7 +66,7 @@ describe('nutrition maths', () => {
 
 describe('food logging', () => {
   it('logs from database, quick add and saved meals', async () => {
-    const dosa = FOODS.find((f) => f.id === 'plain-dosa')!;
+    const dosa = FOODS.find((f) => f.id === 'plain-dosa-homemade')!;
     await logFromFood(dosa, 2, 'breakfast', TODAY);
     await logQuick('snack', 'Tea stall bun', 220, 5, 0, 0, TODAY);
     await seedDefaults();
@@ -76,7 +76,7 @@ describe('food logging', () => {
     await logSavedMeal(meals.find((m) => m.name === '2 boiled eggs')!, 'breakfast', TODAY);
     const logs = await db.foodLogs.where('date').equals(TODAY).toArray();
     expect(logs).toHaveLength(3);
-    expect(Math.round(sumLogs(logs).kcal)).toBe(340 + 220 + 156);
+    expect(Math.round(sumLogs(logs).kcal)).toBe(Math.round(dosa.per.kcal * 2 + 220 + 143));
   });
 
   it('rejects invalid entries', async () => {
@@ -86,10 +86,10 @@ describe('food logging', () => {
   });
 
   it('rescales nutrients when quantity changes', async () => {
-    const dosa = FOODS.find((f) => f.id === 'plain-dosa')!;
+    const dosa = FOODS.find((f) => f.id === 'plain-dosa-hotel')!;
     const row = await logFromFood(dosa, 1, 'breakfast', TODAY);
     await updateFoodLogQuantity(row.id, 3);
-    expect((await db.foodLogs.get(row.id))?.nutrients.kcal).toBeCloseTo(510);
+    expect((await db.foodLogs.get(row.id))?.nutrients.kcal).toBeCloseTo(dosa.per.kcal * 3);
   });
 });
 
@@ -241,6 +241,12 @@ describe('barcode', () => {
     expect(p.per.sodium).toBeCloseTo(110);
     expect(p.brand).toBe('Brand');
   });
+  it('falls back to kJ energy and salt → sodium', () => {
+    const p = fromOpenFoodFacts('8901063010031', { product_name: 'Chips', nutriments: { 'energy-kj_100g': 2092, proteins_100g: 6, carbohydrates_100g: 53, fat_100g: 33, salt_100g: 1.5 } });
+    expect(p.servingGrams).toBe(100);
+    expect(p.per.kcal).toBeCloseTo(500, 0);
+    expect(p.per.sodium).toBeCloseTo(600);
+  });
   it('validates codes and handles not-found', async () => {
     await expect(lookupBarcode('123')).rejects.toThrow(/8–14/);
     const nf = vi.fn(async () => new Response(JSON.stringify({ status: 0 }), { status: 200 }));
@@ -283,16 +289,19 @@ describe('body progress photos', () => {
 
 describe('AI food search', () => {
   const foodsReply = { foods: [
-    { name: "Lay's Classic Salted", brand: "Lay's", serving: '1 small pack (27 g)', grams: 27, kcal: 145, protein: 1.8, carbs: 14, fat: 9.2, fiber: 1, sugar: 0.3, saturated_fat: 3.9, sodium_mg: 170 },
-    { name: 'Kurkure Masala Munch', brand: 'Kurkure', serving: '1 pack (35 g)', grams: 35, kcal: 190, protein: 2, carbs: 21, fat: 11, sodium_mg: 320 },
-    { name: 'broken row', kcal: 'n/a' },
+    { name: "Lay's Classic Salted", brand: "Lay's", category: 'packaged', serving: '1 small pack (27 g)', serving_grams: 27, per_100g: { kcal: 544, protein: 6.7, carbs: 52, fat: 34, fiber: 3.7, sugar: 1, saturated_fat: 14, sodium_mg: 630 } },
+    { name: 'Kurkure Masala Munch', brand: 'Kurkure', category: 'packaged', serving: '1 pack (35 g)', serving_grams: 35, per_100g: { kcal: 2000, protein: 6, carbs: 60, fat: 31, sodium_mg: 910 } },
+    { name: 'broken row', serving_grams: 0, per_100g: { kcal: 'n/a' } },
   ] };
   it('parses Gemini food lists, skipping broken rows', async () => {
     const { parseFoodSearch } = await import('./services/aiFoods');
     const list = parseFoodSearch(JSON.stringify(foodsReply), 'chips');
     expect(list.map((f) => f.name)).toEqual(["Lay's Classic Salted", 'Kurkure Masala Munch']);
-    expect(list[0]).toMatchObject({ category: 'ai', serving: { label: '1 small pack (27 g)', grams: 27 }, aliases: ['chips'] });
-    expect(list[0]!.per.sodium).toBe(170);
+    expect(list[0]).toMatchObject({ category: 'packaged', ai: true, serving: { label: '1 small pack (27 g)', grams: 27 }, aliases: ['chips'] });
+    expect(list[0]!.per.sodium).toBeCloseTo(170.1);
+    expect(list[0]!.per.kcal).toBeCloseTo(146.9, 1);
+    // impossible 2000 kcal/100 g is corrected from the macros: (6+60)×4 + 31×9 = 543 kcal/100 g
+    expect(list[1]!.per.kcal).toBeCloseTo(543 * 0.35);
   });
   it('asks Gemini with the query, caches the answer, and saves picked foods offline', async () => {
     const { searchFoodsAI, clearAiFoodCache } = await import('./services/aiFoods');
@@ -307,10 +316,73 @@ describe('AI food search', () => {
     expect(b).toBe(a);
     expect(f).toHaveBeenCalledTimes(1);
     const { saveCustomFood, allFoods } = await import('./services/food');
-    const { id, category, ...rest } = a[1]!;
-    void category;
+    const { id, ...rest } = a[1]!;
     await saveCustomFood({ ...rest, id: id.replace(/^ai-/, 'mine-ai-') });
     expect(searchFoods(await allFoods(), 'kurkure')[0]?.name).toBe('Kurkure Masala Munch');
+  });
+});
+
+describe('accuracy', () => {
+  it('every built-in food passes the energy check and hotel versions carry more oil and salt', () => {
+    for (const f of FOODS) {
+      const atw = 4 * f.per.protein + 4 * f.per.carbs + 9 * f.per.fat + 2 * f.per.fiber;
+      expect(Math.abs(atw - f.per.kcal), f.name).toBeLessThanOrEqual(Math.max(20, f.per.kcal * 0.15));
+      expect(['home', 'hotel', 'basic', 'packaged']).toContain(f.category);
+    }
+    for (const h of FOODS.filter((f) => f.id.endsWith('-hotel'))) {
+      const home = FOODS.find((f) => f.id === h.id.replace(/-hotel$/, '-homemade'));
+      if (!home) continue;
+      expect(h.per.fat / h.serving.grams, h.name).toBeGreaterThan(home.per.fat / home.serving.grams);
+      expect(h.per.sodium / h.serving.grams, h.name).toBeGreaterThan(home.per.sodium / home.serving.grams);
+    }
+    expect(FOODS.find((f) => f.id === 'moong-sprouts-raw')!.per.kcal).toBe(30);
+  });
+  it('sanitizes impossible AI values', async () => {
+    const { sanitizePer100, fromPer100 } = await import('./domain/nutrition');
+    const r = sanitizePer100({ ...ZERO, kcal: 50, protein: 80, carbs: 80, fat: 10, sugar: 200, satFat: 20, sodium: 99999 });
+    expect(r.per100.protein + r.per100.carbs + r.per100.fat).toBeLessThanOrEqual(100.01);
+    expect(r.per100.sugar).toBeLessThanOrEqual(r.per100.carbs);
+    expect(r.per100.satFat).toBeLessThanOrEqual(r.per100.fat);
+    expect(r.per100.kcal).toBeGreaterThan(300);
+    expect(r.per100.sodium).toBe(8000);
+    expect(fromPer100({ ...ZERO, kcal: 200, protein: 10 }, 150)).toMatchObject({ kcal: 300, protein: 15 });
+  });
+  it('reads per-100 g photo results and computes the portion', async () => {
+    const { parseVisionText } = await import('./services/vision');
+    const r = parseVisionText(JSON.stringify({ items: [{ name: 'Idli', portion: '3 idli', grams: 120, per_100g: { kcal: 142, protein: 4.5, carbs: 30, fat: 0.4, fiber: 1.5, sodium_mg: 290 }, confidence: 'high' }] }));
+    expect(r.items[0]!.nutrients.kcal).toBeCloseTo(170.4);
+    expect(r.items[0]!.nutrients.protein).toBeCloseTo(5.4);
+    expect(r.items[0]!.nutrients.sodium).toBeCloseTo(348);
+  });
+  it('calculates targets from weight, height and age', async () => {
+    const { calcTargets, bmr } = await import('./domain/targets');
+    const keep = { sleepMin: 7, sleepMax: 9, weightMin: 69, weightMax: 70 };
+    const d = { weightKg: 65, heightCm: 175, age: 22, sex: 'male' as const, activity: 'active' as const, goal: 'maintain' as const };
+    expect(bmr(d)).toBeCloseTo(10 * 65 + 6.25 * 175 - 5 * 22 + 5);
+    const { targets: t, tdee } = calcTargets(d, keep);
+    expect(tdee).toBe(Math.round(1638.75 * 1.725));
+    expect(t.kcal).toBe(2830);
+    expect([t.proteinMin, t.proteinMax]).toEqual([91, 117]);
+    expect(t.fat).toBe(85);
+    expect(Math.abs(t.carbs * 4 + ((t.proteinMin + t.proteinMax) / 2) * 4 + t.fat * 9 - t.kcal)).toBeLessThanOrEqual(25);
+    expect(t.waterMl).toBe(2250);
+    expect(t.sodiumMax).toBe(2000);
+    expect(t.weightMin).toBe(69);
+  });
+  it('profile details recalculate stored targets', async () => {
+    const { setProfile, getProfile } = await import('./services/settings');
+    await setProfile({ ...(await getProfile()), weightKg: 65, heightCm: 175, age: 22 });
+    expect((await getTargets()).kcal).toBe(2830);
+    await setProfile({ ...(await getProfile()), autoTargets: false, weightKg: 80 });
+    expect((await getTargets()).kcal).toBe(2830);
+  });
+  it('upgrades old default saved meals to the corrected values', async () => {
+    await db.savedMeals.put({ id: 'old', name: '2 boiled eggs', items: [{ name: 'Boiled egg', quantity: 2, unitLabel: '1 egg', nutrients: { ...ZERO, kcal: 156 } }], createdAt: '2026-11-01T00:00:00.000Z' });
+    await db.settings.put({ key: 'seeded', value: true });
+    await seedDefaults();
+    const m = await db.savedMeals.get('old');
+    expect(m!.items[0]!.nutrients.kcal).toBeCloseTo(143);
+    expect(await db.savedMeals.count()).toBe(1); // deleted defaults are not brought back
   });
 });
 

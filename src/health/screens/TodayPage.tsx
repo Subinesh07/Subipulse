@@ -132,7 +132,9 @@ export function TodayPage() {
                     {l.name}
                     {l.quantity !== 1 ? <span className="text-muted"> × {l.quantity}</span> : null}
                   </span>
-                  <span className="shrink-0 text-muted">{l.kcalRange ? `${l.kcalRange.low}–${l.kcalRange.high}` : fmt(l.nutrients.kcal, 'kcal')}</span>
+                  <span className="shrink-0 text-right text-muted">
+                    {fmt(l.nutrients.kcal, 'kcal')} <span className="text-faint">· {fmt(l.nutrients.protein)}g P</span>
+                  </span>
                 </button>
               ))}
             </div>

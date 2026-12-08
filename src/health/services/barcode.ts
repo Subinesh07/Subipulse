@@ -1,4 +1,5 @@
 import type { Nutrients } from '../domain/types';
+import { fromPer100, sanitizePer100 } from '../domain/nutrition';
 
 export interface PackagedFood {
   code: string;
@@ -14,32 +15,40 @@ type OffNutriments = Record<string, number | string | undefined>;
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : 0);
 
-/** Converts an Open Food Facts product into our nutrient shape. Sodium etc. come in grams there. */
+/**
+ * Converts an Open Food Facts product into our nutrient shape.
+ * Always works from the per-100 g label values (the most complete and consistent),
+ * then scales to the pack's serving size. Minerals in OFF are in grams; energy may only be in kJ;
+ * sodium may only be given as salt (sodium = salt ÷ 2.5).
+ */
 export function fromOpenFoodFacts(code: string, product: { product_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; nutriments?: OffNutriments }): PackagedFood {
   const nm = product.nutriments ?? {};
+  const g100 = (key: string) => n(nm[`${key}_100g`]);
+  const kcal = g100('energy-kcal') || (g100('energy-kj') || g100('energy')) / 4.184;
+  const sodiumG = nm['sodium_100g'] !== undefined ? g100('sodium') : g100('salt') / 2.5;
+  const { per100 } = sanitizePer100({
+    kcal,
+    protein: g100('proteins'),
+    carbs: g100('carbohydrates'),
+    fat: g100('fat'),
+    fiber: g100('fiber'),
+    sugar: g100('sugars'),
+    satFat: g100('saturated-fat'),
+    sodium: sodiumG * 1000,
+    iron: g100('iron') * 1000,
+    calcium: g100('calcium') * 1000,
+    potassium: g100('potassium') * 1000,
+    vitC: g100('vitamin-c') * 1000,
+  }, { fixEnergy: false }); // printed labels are trusted for energy (some list only a few macros)
   const servingG = n(product.serving_quantity);
-  const useServing = servingG > 0;
-  const get = (key: string) => n(useServing ? nm[`${key}_serving`] ?? (n(nm[`${key}_100g`]) * servingG) / 100 : nm[`${key}_100g`]);
+  const useServing = servingG > 0 && servingG <= 2000;
   return {
     code,
     name: product.product_name?.trim() || `Product ${code}`,
     brand: product.brands?.split(',')[0]?.trim() || undefined,
     servingLabel: useServing ? product.serving_size || `${servingG} g` : '100 g',
     servingGrams: useServing ? servingG : 100,
-    per: {
-      kcal: get('energy-kcal'),
-      protein: get('proteins'),
-      carbs: get('carbohydrates'),
-      fat: get('fat'),
-      fiber: get('fiber'),
-      sugar: get('sugars'),
-      satFat: get('saturated-fat'),
-      sodium: get('sodium') * 1000,
-      iron: get('iron') * 1000,
-      calcium: get('calcium') * 1000,
-      potassium: get('potassium') * 1000,
-      vitC: get('vitamin-c') * 1000,
-    },
+    per: fromPer100(per100, useServing ? servingG : 100),
   };
 }
 
