@@ -70,6 +70,12 @@ const targetsSchema = z.object({
   calcium: z.number().min(0).max(3000),
   potassium: z.number().min(0).max(8000),
   vitC: z.number().min(0).max(1000),
+  magnesium: z.number().min(0).max(1500),
+  zinc: z.number().min(0).max(60),
+  vitA: z.number().min(0).max(5000),
+  folate: z.number().min(0).max(2000),
+  vitB12: z.number().min(0).max(50),
+  vitD: z.number().min(0).max(150),
   weightMin: z.number().min(30).max(200),
   weightMax: z.number().min(30).max(200),
 }).refine((t) => t.proteinMax >= t.proteinMin && t.sleepMax >= t.sleepMin && t.weightMax >= t.weightMin, 'Max must be ≥ min');

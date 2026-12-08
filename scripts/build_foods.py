@@ -13,7 +13,10 @@ Run:  python3 scripts/build_foods.py   → writes src/health/data/foods.ts
 """
 import json, re
 
-K = ["kcal", "protein", "carbs", "fat", "fiber", "sugar", "satFat", "sodium", "iron", "calcium", "potassium", "vitC"]
+K = ["kcal", "protein", "carbs", "fat", "fiber", "sugar", "satFat", "sodium", "iron", "calcium", "potassium", "vitC",
+     "magnesium", "zinc", "vitA", "folate", "vitB12", "vitD"]
+N = len(K)
+VITC, FOLATE = 11, 15
 
 # per 100 g raw/as-used:  kcal  P     C     F     fib   sug   sat   Na     Fe    Ca    K     vitC
 ING = {
@@ -60,11 +63,45 @@ ING = {
  "flax":        [534, 18.3, 28.9, 42.2, 27.3, 1.6, 3.7, 30, 5.7, 255, 813, 0.6],
 }
 
+
+# Extra micronutrients per 100 g:  Mg mg, Zn mg, vitamin A µg RAE, folate µg DFE, B12 µg, vitamin D µg
+# (USDA FoodData Central SR Legacy; Indian unenriched flours/rice; IFCT 2017 where noted)
+MICRO = {
+ "rice": [25, 1.09, 0, 8, 0, 0], "atta": [137, 2.6, 0, 44, 0, 0], "maida": [22, 0.7, 0, 26, 0, 0],
+ "rava": [47, 1.05, 0, 72, 0, 0], "poha": [25, 1.0, 0, 10, 0, 0], "oats": [177, 3.97, 0, 56, 0, 0],
+ "ragi": [137, 2.3, 1, 34, 0, 0], "toor_dal": [122, 2.76, 3, 456, 0, 0], "moong_dal": [189, 2.68, 6, 625, 0, 0],
+ "urad_dal": [267, 3.35, 1, 628, 0, 0], "chickpea": [115, 3.43, 3, 557, 0, 0], "rajma": [140, 2.79, 0, 394, 0, 0],
+ "besan": [166, 2.81, 2, 437, 0, 0], "soya_chunks": [290, 2.46, 2, 305, 0, 0], "oil": [0, 0, 0, 0, 0, 0],
+ "ghee": [0, 0.01, 840, 0, 0, 0], "butter": [2, 0.09, 684, 3, 0.17, 1.5], "cream": [7, 0.23, 411, 4, 0.16, 1.6],
+ "cashew": [292, 5.78, 0, 25, 0, 0], "peanut": [168, 3.27, 0, 240, 0, 0], "coconut": [32, 1.1, 0, 26, 0, 0],
+ "onion": [10, 0.17, 0, 19, 0, 0], "tomato": [11, 0.17, 42, 15, 0, 0], "potato": [23, 0.3, 0, 15, 0, 0],
+ "veg_mix": [23, 0.45, 250, 40, 0, 0], "spinach": [79, 0.53, 469, 194, 0, 0], "raw_banana": [27, 0.15, 3, 20, 0, 0],
+ "chicken": [23, 1.3, 30, 7, 0.37, 0.1], "mutton": [23, 4.0, 0, 5, 1.13, 0.1], "fish": [30, 0.5, 15, 10, 1.5, 2.5],
+ "egg": [12, 1.29, 160, 47, 0.89, 2.0], "paneer": [20, 2.7, 180, 10, 0.6, 0.2], "curd": [12, 0.59, 27, 7, 0.37, 0.1],
+ "sugar": [0, 0, 0, 0, 0, 0], "salt": [1, 0.1, 0, 0, 0, 0], "soy_sauce": [40, 0.4, 0, 14, 0, 0],
+ "noodles_dry": [25, 0.6, 0, 20, 0, 0], "kuboos": [26, 0.84, 0, 60, 0, 0], "mayo": [1, 0.15, 20, 5, 0.1, 0.3],
+ "dates": [54, 0.44, 7, 15, 0, 0], "flax": [392, 4.34, 0, 87, 0, 0],
+}
+assert set(MICRO) == set(ING), set(ING) ^ set(MICRO)
+for _k in ING: ING[_k] = ING[_k] + MICRO[_k]
+
+# Basics given with 12 values get these per-100 g extras.
+EXTRA = {
+ "Egg white (boiled)": [11, 0.03, 0, 4, 0.09, 0], "Tofu": [58, 1.57, 8, 29, 0, 0], "Banana": [27, 0.15, 3, 20, 0, 0],
+ "Apple": [5, 0.04, 3, 3, 0, 0], "Guava": [22, 0.23, 31, 49, 0, 0], "Orange": [10, 0.07, 11, 30, 0, 0],
+ "Papaya": [21, 0.08, 47, 37, 0, 0], "Watermelon": [10, 0.1, 28, 3, 0, 0], "Peanuts (roasted)": [176, 3.31, 0, 145, 0, 0],
+ "Roasted chana": [140, 3.0, 5, 150, 0, 0], "Almonds": [270, 3.12, 0, 44, 0, 0], "Moong sprouts (raw)": [21, 0.41, 1, 61, 0, 0],
+ "Whey protein (with water)": [150, 2.0, 0, 30, 1.5, 0], "Brown bread": [80, 1.5, 0, 50, 0, 0], "Peanut butter": [168, 2.51, 0, 87, 0, 0],
+ "Marie biscuits": [20, 0.5, 0, 10, 0, 0], "Dark chocolate (70–85%)": [228, 3.31, 2, 12, 0.28, 0],
+ "Cheese pizza": [24, 1.4, 70, 54, 0.5, 0.2], "Coconut water": [25, 0.1, 0, 3, 0, 0], "Sugarcane juice": [10, 0.1, 0, 0, 0, 0],
+ "Black coffee": [3, 0.02, 0, 2, 0, 0],
+}
+
 def calc(parts):
-    tot = [0.0] * 12
+    tot = [0.0] * N
     for name, g in parts:
         v = ING[name]
-        for i in range(12):
+        for i in range(N):
             tot[i] += v[i] * g / 100
     return tot
 
@@ -73,12 +110,20 @@ def per100(vals, grams):
 
 FOODS = []
 
+# Cooking losses (USDA nutrient retention factors, boiled/simmered average)
+RETAIN = {VITC: 0.55, FOLATE: 0.65}
+
+def cooked(v):
+    return [x * RETAIN.get(i, 1) for i, x in enumerate(v)]
+
 def dish(name, aliases, category, label, grams, parts, note=""):
-    v = calc(parts)
+    v = cooked(calc(parts))
     FOODS.append(dict(name=name, aliases=aliases, category=category, serving=dict(label=label, grams=grams), per=v,
                       source="Recipe calculation (USDA / IFCT ingredients)", note=note))
 
 def basic(name, aliases, category, label, grams, p100, source, note=""):
+    if len(p100) == 12: p100 = list(p100) + EXTRA[name]
+    assert len(p100) == N, name
     v = [x * grams / 100 for x in p100]
     FOODS.append(dict(name=name, aliases=aliases, category=category, serving=dict(label=label, grams=grams), per=v, source=source, note=note))
 
@@ -117,7 +162,7 @@ both("Puri", ["poori"], "1 puri", 30, [("atta", 15), ("oil", 5), ("salt", 0.15)]
 
 # ---------------- Rice ----------------
 basic("Steamed rice", ["white rice", "sadam", "choru", "rice"], "home", "1 cup cooked (160 g)", 160,
-      per100(calc([("rice", 55)]), 160), "USDA (cooked from raw)")
+      per100(cooked(calc([("rice", 55)])), 160), "USDA (cooked from raw)")
 both("Curd rice", ["thayir sadam"], "1 cup (200 g)", 200, [("rice", 40), ("curd", 100), ("oil", 2), ("salt", 1.0)],
                                     "1 cup (220 g)", 220, [("rice", 45), ("curd", 100), ("cream", 10), ("oil", 3), ("salt", 1.3)])
 dish("Lemon rice (homemade)", [], "home", "1 cup (180 g)", 180, [("rice", 55), ("peanut", 8), ("oil", 7), ("salt", 1.0)])
@@ -160,16 +205,16 @@ both("Egg curry (2 eggs)", ["muttai kuzhambu", "egg gravy"], "1 bowl (200 g)", 2
 both("Egg omelette (2 eggs)", ["omelet", "omlet"], "1 omelette", 120, [("egg", 100), ("onion", 15), ("oil", 4), ("salt", 0.6)],
                                                    "1 omelette", 125, [("egg", 100), ("onion", 15), ("oil", 8), ("salt", 0.9)])
 dish("Grilled chicken breast (homemade)", ["chicken breast"], "home", "100 g cooked", 100, [("chicken", 0), ("oil", 2), ("salt", 0.5)])
-FOODS[-1]["per"] = [v + a for v, a in zip([165, 31, 0, 3.6, 0, 0, 1.0, 74, 1.0, 15, 256, 0], calc([("oil", 2), ("salt", 0.5)]))]
+FOODS[-1]["per"] = [v + a for v, a in zip([165, 31, 0, 3.6, 0, 0, 1.0, 74, 1.0, 15, 256, 0, 29, 1.0, 9, 4, 0.34, 0.1], calc([("oil", 2), ("salt", 0.5)]))]
 FOODS[-1]["source"] = "USDA (roasted breast) + oil & salt"
 dish("Soya chunks curry (homemade)", ["meal maker", "soya"], "home", "1 bowl (from 40 g dry)", 160, [("soya_chunks", 40), ("onion", 20), ("tomato", 20), ("oil", 5), ("salt", 1.0)])
 
 # ---------------- Thali / meals ----------------
 def combine(name, aliases, category, label, items):
-    tot = [0.0] * 12; grams = 0
+    tot = [0.0] * N; grams = 0
     for f, mult in items:
         food = next(x for x in FOODS if x["name"] == f)
-        for i in range(12): tot[i] += food["per"][i] * mult
+        for i in range(N): tot[i] += food["per"][i] * mult
         grams += food["serving"]["grams"] * mult
     FOODS.append(dict(name=name, aliases=aliases, category=category, serving=dict(label=label, grams=round(grams)), per=tot,
                       source="Sum of components: " + " + ".join(f"{m:g}× {f}" for f, m in items)))
@@ -222,7 +267,8 @@ basic("Black coffee", ["coffee"], "basic", "1 cup (240 ml)", 240, [1, 0.1, 0, 0,
 def slug(s): return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 out = []
 for f in FOODS:
-    per = dict(zip(K, [round(x, 2 if i in (1, 2, 3, 4, 5, 6, 8) else 1) for i, x in enumerate(f["per"])]))
+    assert len(f["per"]) == N, f["name"]
+    per = dict(zip(K, [round(x, 2 if i in (1, 2, 3, 4, 5, 6, 8, 13, 16, 17) else 1) for i, x in enumerate(f["per"])]))
     item = dict(id=slug(f["name"]), name=f["name"], aliases=f["aliases"], category=f["category"], serving=f["serving"], per=per, source=f["source"])
     if f.get("note"): item["note"] = f["note"]
     out.append(item)
@@ -235,4 +281,4 @@ ts = "// GENERATED by scripts/build_foods.py — do not edit by hand.\n// Dishes
 open("src/health/data/foods.ts", "w").write(ts)
 print(len(out), "foods written")
 for o in out:
-    p = o["per"]; print(f'{o["name"]:<52} {o["serving"]["label"]:<22} {p["kcal"]:>6.0f} kcal  P{p["protein"]:>5.1f}  C{p["carbs"]:>5.1f}  F{p["fat"]:>5.1f}  Na{p["sodium"]:>6.0f}')
+    p = o["per"]; print(f'{o["name"][:40]:<40} {p["kcal"]:>5.0f}kcal P{p["protein"]:>5.1f} Na{p["sodium"]:>5.0f} Fe{p["iron"]:>4.1f} Ca{p["calcium"]:>4.0f} Mg{p["magnesium"]:>4.0f} Zn{p["zinc"]:>4.1f} A{p["vitA"]:>4.0f} Fol{p["folate"]:>4.0f} B12{p["vitB12"]:>4.2f} D{p["vitD"]:>4.1f} C{p["vitC"]:>4.0f}')

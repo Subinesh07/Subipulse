@@ -1,9 +1,8 @@
 import { Lightbulb } from 'lucide-react';
 import { Skeleton } from '@/components/ui';
 import { toLocalDate } from '../domain/dates';
-import { fmt, pct } from '../domain/nutrition';
-import { microGaps, weekSummary, weeklyInsights } from '../domain/insights';
-import { Bar, PageHeader } from '../components/bits';
+import { weekSummary, weeklyInsights } from '../domain/insights';
+import { NutrientList, PageHeader } from '../components/bits';
 import { useRange, useSettings } from '../components/useHealth';
 
 const TAG_STYLE: Record<string, { bg: string; fg: string }> = {
@@ -22,7 +21,6 @@ export function InsightsPage() {
   const t = settings.targets;
   const summary = weekSummary(today, data.logs, data.sleep, data.water, t);
   const insights = weeklyInsights(today, data.logs, data.sleep, data.water, t);
-  const gaps = microGaps(summary, t);
   const noMilk = settings.profile.preferences.some((p) => /no milk/i.test(p));
 
   return (
@@ -38,17 +36,9 @@ export function InsightsPage() {
         <>
           <section className="card p-4">
             <p className="text-[13px] font-semibold text-muted">Micronutrients · daily average</p>
-            {gaps.map((g) => (
-              <div key={g.key} className="mt-2.5">
-                <div className="flex justify-between text-[13px]">
-                  <span>{g.label}</span>
-                  <span className="text-muted">
-                    {g.unit === 'mg' && g.target >= 100 ? fmt(g.value, 'mg') : fmt(g.value)} / {g.target.toLocaleString('en-IN')} {g.unit}
-                  </span>
-                </div>
-                <Bar className="mt-1.5 h-1.5" value={pct(g.value, g.target)} color={pct(g.value, g.target) >= 80 ? 'var(--color-accent)' : 'var(--color-carbs)'} />
-              </div>
-            ))}
+            <div className="mt-2.5">
+              <NutrientList total={summary.avg} targets={t} />
+            </div>
             {noMilk ? <p className="mt-3 text-xs text-faint">No milk in your preferences — calcium comes from curd, ragi, paneer, tofu and greens.</p> : null}
           </section>
           {insights.length === 0 ? (

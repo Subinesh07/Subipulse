@@ -1,15 +1,17 @@
 import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { Moon, Plus, Trash2, Undo2 } from 'lucide-react';
 import { Sheet, Skeleton } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { addDays, lastNDates, parseDate, planDayFor, toLocalDate } from '../domain/dates';
-import { fmt, pct, sumLogs } from '../domain/nutrition';
-import { MEALS, MEAL_LABEL, type FoodLog } from '../domain/types';
+import { fmt, fmtAmount, pct, sumLogs } from '../domain/nutrition';
+import { MEALS, MEAL_LABEL, MICROS, type FoodLog } from '../domain/types';
 import { planDay } from '../data/plan';
 import { addWater, setSleep, undoLastWater } from '../services/body';
 import { deleteFoodLog, updateFoodLogQuantity } from '../services/food';
-import { MacroCard, Ring, Stepper } from '../components/bits';
+import { getPlan, logPlannedMeal, mealTotal, planDayForDate } from '../services/foodPlan';
+import { Bar, MacroCard, NutrientList, Ring, Stepper } from '../components/bits';
 import { useDay, useSettings } from '../components/useHealth';
 import { useShell } from './HealthShell';
 
@@ -25,6 +27,8 @@ export function TodayPage() {
   const toast = useToast();
   const [edit, setEdit] = useState<FoodLog | null>(null);
   const [sleepOpen, setSleepOpen] = useState(false);
+  const [microsOpen, setMicrosOpen] = useState(false);
+  const foodPlan = useLiveQuery(getPlan, []);
 
   if (!settings || !day) return <TodaySkeleton />;
   const t = settings.targets;
@@ -125,7 +129,31 @@ export function TodayPage() {
                   <Plus size={18} />
                 </button>
               </div>
-              {items.length === 0 ? <p className="mt-1 text-[13px] text-faint">Nothing yet — snap or search</p> : null}
+              {(() => {
+                const planned = foodPlan ? planDayForDate(foodPlan, planDayFor(date))?.meals.find((x) => x.meal === m) : undefined;
+                if (!planned) return items.length === 0 ? <p className="mt-1 text-[13px] text-faint">Nothing yet — snap or search</p> : null;
+                const pt = mealTotal(planned);
+                if (items.length) return <p className="mt-0.5 text-[11px] text-faint">Plan: {fmt(pt.kcal, 'kcal')} kcal · {fmt(pt.protein)} g P</p>;
+                return (
+                  <div className="mt-1.5 flex items-center gap-2 rounded-2xl bg-surface-2 p-2.5">
+                    <p className="min-w-0 flex-1 text-[13px]">
+                      <span className="font-semibold">Planned:</span> {planned.items.map((i) => i.amount || i.name).join(', ')}
+                      <span className="block text-xs text-muted">
+                        {fmt(pt.kcal, 'kcal')} kcal · {fmt(pt.protein)} g protein
+                      </span>
+                    </p>
+                    <button
+                      onClick={async () => {
+                        await logPlannedMeal(planned, date);
+                        toast(`${MEAL_LABEL[m]} logged as planned`);
+                      }}
+                      className="shrink-0 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-lime"
+                    >
+                      Log as planned
+                    </button>
+                  </div>
+                );
+              })()}
               {items.map((l) => (
                 <button key={l.id} onClick={() => setEdit(l)} className="flex w-full items-center justify-between py-1.5 text-left text-sm">
                   <span className="min-w-0 truncate pr-2">
@@ -160,6 +188,40 @@ export function TodayPage() {
           </p>
         </div>
       </div>
+
+      <button onClick={() => setMicrosOpen(true)} className="card block w-full p-4 text-left" aria-label="All nutrients today">
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-semibold text-muted">Vitamins & minerals today</p>
+          <span className="text-xs font-semibold text-accent">See all {MICROS.length}</span>
+        </div>
+        {day.logs.length === 0 ? (
+          <p className="mt-2 text-sm text-faint">Log food to see vitamins and minerals.</p>
+        ) : (
+          <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
+            {MICROS.filter((m) => !m.limit)
+              .map((m) => ({ m, p: pct(total[m.key] ?? 0, t[m.target]) }))
+              .sort((a, b) => a.p - b.p)
+              .slice(0, 4)
+              .map(({ m, p }) => (
+                <div key={m.key}>
+                  <div className="flex justify-between text-xs">
+                    <span>{m.label}</span>
+                    <span className="text-muted">{p}%</span>
+                  </div>
+                  <Bar className="mt-1 h-1.5" value={p} color={p >= 80 ? 'var(--color-accent)' : 'var(--color-carbs)'} />
+                </div>
+              ))}
+          </div>
+        )}
+      </button>
+
+      <Sheet open={microsOpen} onClose={() => setMicrosOpen(false)} title="Vitamins & minerals">
+        <NutrientList total={total} targets={t} />
+        {day.logs.some((l) => l.source === 'quick') ? <p className="mt-3 text-xs text-faint">Quick-calorie entries have no vitamin or mineral data — log by search or photo to count them.</p> : null}
+        <p className="mt-3 text-xs text-faint">
+          Daily targets: ICMR-NIN 2020 for Indian adults. Vitamin D comes mostly from 15–20 min of midday sun; food alone rarely reaches {fmtAmount(t.vitD)} µg.
+        </p>
+      </Sheet>
 
       <Sheet open={edit !== null} onClose={() => setEdit(null)} title="Edit entry">
         {edit ? (

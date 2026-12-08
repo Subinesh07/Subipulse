@@ -64,3 +64,12 @@ test('photo screen without a key explains setup', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
   await expect(page.getByText(/your own free Gemini key/)).toBeVisible();
 });
+
+test('food plan from typed text', async ({ page }) => {
+  await page.goto('/#/health/plan');
+  await page.getByLabel('Plan text').fill('Breakfast: 3 idli, sambar\nLunch: 1 cup rice, dal, 150 g curd');
+  await page.getByRole('button', { name: 'Read plan' }).click();
+  await expect(page.getByText('This plan gives you')).toBeVisible();
+  await page.getByRole('button', { name: 'Save plan' }).click();
+  await expect(page.getByRole('button', { name: 'Log as planned' }).first()).toBeVisible();
+});

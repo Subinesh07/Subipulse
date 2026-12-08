@@ -1,4 +1,8 @@
 # Changelog
+## Vitamins & minerals + food plans — 2026-12-08
+- 14 tracked nutrients beyond macros: fibre, potassium, calcium, iron, magnesium, zinc, vitamins A, C, D, B12, folate, plus sodium, sugar and saturated-fat limits. Every food in the list is calculated from ingredients (USDA / IFCT), with cooking losses for vitamin C and folate. Targets follow ICMR-NIN 2020. Photo AI, Gemini search and barcode labels fill them too.
+- Today: "Vitamins & minerals" card (lowest four) and full list; search shows a food's vitamins & minerals; insights show weekly averages for all.
+- Food plans: upload a diet chart (PDF / photo, read by Gemini) or type it (works offline). Items are matched to the app's food list for calculated values, otherwise Gemini's per-100 g values are checked. Plan shows totals vs targets; Today shows each planned meal with "Log as planned".
 ## Log a whole meal at once — 2026-12-08
 - Search stays open after adding: add rice, sambar, curd… one after another, see the running total, remove a wrong item, then tap Done.
 - Saved meals in the + sheet and barcode scanning also let you add several items in a row.

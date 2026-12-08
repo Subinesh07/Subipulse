@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { ChevronLeft, Minus, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/cn';
+import { fmtAmount, pct } from '../domain/nutrition';
+import { MICROS, type MicroInfo, type Nutrients, type Targets } from '../domain/types';
 
 export function PageHeader({ title, sub, back, right }: { title: string; sub?: string; back?: string; right?: ReactNode }) {
   return (
@@ -102,5 +104,34 @@ export function Pill({ children, active, onClick, className }: { children: React
     <button type="button" aria-pressed={active} onClick={onClick} className={cn('min-h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition-colors', active ? 'bg-ink text-white' : 'border border-border bg-surface text-muted', className)}>
       {children}
     </button>
+  );
+}
+
+/** All tracked micronutrients for a set of totals, with a bar against the daily target. */
+export function NutrientList({ total, targets, filter }: { total: Nutrients; targets: Targets; filter?: (m: MicroInfo) => boolean }) {
+  return (
+    <div className="space-y-2.5">
+      {MICROS.filter(filter ?? (() => true)).map((m) => {
+        const v = total[m.key] ?? 0;
+        const target = targets[m.target];
+        const p = pct(v, target);
+        const over = m.limit && v > target;
+        const color = m.limit ? (over ? 'var(--color-danger)' : p >= 75 ? 'var(--color-carbs)' : 'var(--color-accent)') : p >= 80 ? 'var(--color-accent)' : 'var(--color-carbs)';
+        return (
+          <div key={m.key} title={m.why}>
+            <div className="flex justify-between gap-2 text-[13px]">
+              <span>
+                {m.label}
+                {m.limit ? <span className="text-faint"> · limit</span> : null}
+              </span>
+              <span className={over ? 'font-semibold text-danger' : 'text-muted'}>
+                {fmtAmount(v)} / {fmtAmount(target)} {m.unit}
+              </span>
+            </div>
+            <Bar className="mt-1.5 h-1.5" value={p} color={color} />
+          </div>
+        );
+      })}
+    </div>
   );
 }

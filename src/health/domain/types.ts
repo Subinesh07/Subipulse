@@ -4,7 +4,10 @@ export const MEALS = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
 export type Meal = (typeof MEALS)[number];
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snacks', dinner: 'Dinner' };
 
-/** Units: g for macros/fiber/sugar/satFat, mg for sodium/iron/calcium/potassium/vitC. */
+/**
+ * Units: g for macros/fiber/sugar/satFat; mg for sodium, iron, calcium, potassium, vitamin C, magnesium, zinc;
+ * µg for vitamin A (RAE), folate (DFE), vitamin B12 and vitamin D.
+ */
 export interface Nutrients {
   kcal: number;
   protein: number;
@@ -18,13 +21,19 @@ export interface Nutrients {
   calcium: number;
   potassium: number;
   vitC: number;
+  magnesium: number;
+  zinc: number;
+  vitA: number;
+  folate: number;
+  vitB12: number;
+  vitD: number;
 }
-export const NUTRIENT_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'satFat', 'sodium', 'iron', 'calcium', 'potassium', 'vitC'] as const;
+export const NUTRIENT_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'satFat', 'sodium', 'iron', 'calcium', 'potassium', 'vitC', 'magnesium', 'zinc', 'vitA', 'folate', 'vitB12', 'vitD'] as const;
 export type NutrientKey = (typeof NUTRIENT_KEYS)[number];
 
-export const ZERO: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, satFat: 0, sodium: 0, iron: 0, calcium: 0, potassium: 0, vitC: 0 };
+export const ZERO: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, satFat: 0, sodium: 0, iron: 0, calcium: 0, potassium: 0, vitC: 0, magnesium: 0, zinc: 0, vitA: 0, folate: 0, vitB12: 0, vitD: 0 };
 
-export type FoodSource = 'photo' | 'search' | 'barcode' | 'quick' | 'saved';
+export type FoodSource = 'photo' | 'search' | 'barcode' | 'quick' | 'saved' | 'plan';
 
 /** ISO local date "YYYY-MM-DD". */
 export type LocalDate = string;
@@ -90,6 +99,12 @@ export interface Targets {
   calcium: number;
   potassium: number;
   vitC: number;
+  magnesium: number;
+  zinc: number;
+  vitA: number;
+  folate: number;
+  vitB12: number;
+  vitD: number;
   weightMin: number;
   weightMax: number;
 }
@@ -115,6 +130,31 @@ export const DEFAULT_TARGETS: Targets = {
   calcium: 1000,
   potassium: 3500,
   vitC: 80,
+  magnesium: 440,
+  zinc: 17,
+  vitA: 1000,
+  folate: 300,
+  vitB12: 2.5,
+  vitD: 15,
   weightMin: 69,
   weightMax: 70,
 };
+
+/** Every tracked nutrient beyond calories and macros, with its daily target. `limit` = stay under it. */
+export interface MicroInfo { key: NutrientKey; label: string; unit: 'g' | 'mg' | 'µg'; target: keyof Targets; limit?: boolean; why: string }
+export const MICROS: readonly MicroInfo[] = [
+  { key: 'fiber', label: 'Fibre', unit: 'g', target: 'fiber', why: 'Digestion, fullness, steady blood sugar' },
+  { key: 'potassium', label: 'Potassium', unit: 'mg', target: 'potassium', why: 'Muscle contraction, balances sodium' },
+  { key: 'calcium', label: 'Calcium', unit: 'mg', target: 'calcium', why: 'Bones and muscle function' },
+  { key: 'iron', label: 'Iron', unit: 'mg', target: 'iron', why: 'Carries oxygen — low iron = tired runs' },
+  { key: 'magnesium', label: 'Magnesium', unit: 'mg', target: 'magnesium', why: 'Muscle recovery, sleep, energy' },
+  { key: 'zinc', label: 'Zinc', unit: 'mg', target: 'zinc', why: 'Immunity, testosterone, healing' },
+  { key: 'vitA', label: 'Vitamin A', unit: 'µg', target: 'vitA', why: 'Eyes, skin, immunity' },
+  { key: 'vitC', label: 'Vitamin C', unit: 'mg', target: 'vitC', why: 'Immunity; helps absorb iron from plants' },
+  { key: 'vitD', label: 'Vitamin D', unit: 'µg', target: 'vitD', why: 'Bones, muscle — mostly from sunlight, little from food' },
+  { key: 'vitB12', label: 'Vitamin B12', unit: 'µg', target: 'vitB12', why: 'Nerves and red blood cells — eggs, curd, meat' },
+  { key: 'folate', label: 'Folate', unit: 'µg', target: 'folate', why: 'New cells and blood — dal, greens' },
+  { key: 'sodium', label: 'Sodium', unit: 'mg', target: 'sodiumMax', limit: true, why: 'Mostly from salt — keep under the limit' },
+  { key: 'sugar', label: 'Sugar', unit: 'g', target: 'sugarMax', limit: true, why: 'Includes natural sugar in fruit and milk' },
+  { key: 'satFat', label: 'Saturated fat', unit: 'g', target: 'satFatMax', limit: true, why: 'Ghee, butter, coconut, cream' },
+];

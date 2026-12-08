@@ -6,11 +6,11 @@ import { Field, Sheet, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { CATEGORY_LABEL, type FoodCategory, type FoodItem } from '../data/foodTypes';
 import { toLocalDate } from '../domain/dates';
-import { fmt } from '../domain/nutrition';
+import { fmt, scaleNutrients } from '../domain/nutrition';
 import { searchFoods, type FoodFilter } from '../domain/search';
-import { MEALS, MEAL_LABEL, ZERO, type Meal } from '../domain/types';
+import { DEFAULT_TARGETS, MEALS, MEAL_LABEL, ZERO, type Meal } from '../domain/types';
 import { allFoods, deleteFoodLog, logFromFood, saveCustomFood } from '../services/food';
-import { PageHeader, Pill, Stepper } from '../components/bits';
+import { NutrientList, PageHeader, Pill, Stepper } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 import { searchFoodsAI } from '../services/aiFoods';
 import { VisionError } from '../services/vision';
@@ -206,6 +206,12 @@ export function SearchPage() {
             ) : null}
           </div>
           {sel.source ? <p className="mt-1 text-[11px] text-faint">Source: {sel.source}{sel.note ? ` — ${sel.note}` : ''}</p> : null}
+          <details className="mt-1.5">
+            <summary className="cursor-pointer text-xs font-semibold text-accent">Vitamins & minerals</summary>
+            <div className="mt-2 max-h-56 overflow-y-auto pr-1">
+              <NutrientList total={scaleNutrients(sel.per, factor || 0)} targets={settings?.targets ?? DEFAULT_TARGETS} />
+            </div>
+          </details>
           <button
             onClick={async () => {
               if (!(factor > 0)) return toast('Enter how many grams');

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { Bell, Download, ExternalLink, Grid2x2, KeyRound, Trash2, Upload, X } from 'lucide-react';
 import { Field, Sheet, Skeleton, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { DEFAULT_TARGETS, type Targets } from '../domain/types';
 import { PLAN_RULES } from '../data/plan';
+import { getPlan } from '../services/foodPlan';
 import { getProfile, setAi, setProfile, setReminders, setTargets, type Reminders } from '../services/settings';
 import { ACTIVITY, GOAL, calcTargets, validDetails, type Activity, type Goal } from '../domain/targets';
 import { applyReminders, remindersSupported } from '../services/reminders';
@@ -16,6 +18,7 @@ import { useSettings } from '../components/useHealth';
 
 export function MePage() {
   const s = useSettings();
+  const foodPlan = useLiveQuery(getPlan, []);
   const toast = useToast();
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -163,6 +166,14 @@ export function MePage() {
           <button type="submit" className="rounded-2xl bg-ink px-4 text-sm font-bold text-lime">Add</button>
         </form>
       </section>
+
+      <Link to="/health/plan" className="card flex items-center justify-between gap-3 p-4">
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold text-muted">Food plan</span>
+          <span className="block truncate text-sm font-semibold">{foodPlan ? `${foodPlan.name} · ${foodPlan.days.length} ${foodPlan.days.length === 1 ? 'day' : 'days'}` : 'Upload your diet chart (PDF, photo or text)'}</span>
+        </span>
+        <span className="shrink-0 rounded-xl bg-surface-2 px-3 py-2 text-xs font-semibold">{foodPlan ? 'View' : 'Upload'}</span>
+      </Link>
 
       <section className="card p-4">
         <p className="text-[13px] font-semibold text-muted">Training plan</p>

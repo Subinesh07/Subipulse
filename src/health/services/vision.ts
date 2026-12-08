@@ -28,6 +28,7 @@ const num = z.coerce.number().min(0).max(100000).catch(0);
 const per100Schema = z.object({
   kcal: num, protein: num, carbs: num, fat: num, fiber: num, sugar: num, saturated_fat: num,
   sodium_mg: num, iron_mg: num, calcium_mg: num, potassium_mg: num, vitamin_c_mg: num,
+  magnesium_mg: num, zinc_mg: num, vitamin_a_ug: num, folate_ug: num, vitamin_b12_ug: num, vitamin_d_ug: num,
 }).partial().catch({});
 const itemSchema = z.object({
   name: z.string().min(1).max(120),
@@ -44,17 +45,19 @@ export function toNutrients(r: RawNutr): Nutrients {
     kcal: r.kcal ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0, fiber: r.fiber ?? 0, sugar: r.sugar ?? 0,
     satFat: r.saturated_fat ?? 0, sodium: r.sodium_mg ?? 0, iron: r.iron_mg ?? 0, calcium: r.calcium_mg ?? 0,
     potassium: r.potassium_mg ?? 0, vitC: r.vitamin_c_mg ?? 0,
+    magnesium: r.magnesium_mg ?? 0, zinc: r.zinc_mg ?? 0, vitA: r.vitamin_a_ug ?? 0, folate: r.folate_ug ?? 0,
+    vitB12: r.vitamin_b12_ug ?? 0, vitD: r.vitamin_d_ug ?? 0,
   };
 }
 
-const NUTR_JSON = '{"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"saturated_fat":0,"sodium_mg":0,"iron_mg":0,"calcium_mg":0,"potassium_mg":0,"vitamin_c_mg":0}';
+const NUTR_JSON = '{"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"saturated_fat":0,"sodium_mg":0,"potassium_mg":0,"calcium_mg":0,"iron_mg":0,"magnesium_mg":0,"zinc_mg":0,"vitamin_a_ug":0,"vitamin_c_mg":0,"vitamin_d_ug":0,"vitamin_b12_ug":0,"folate_ug":0}';
 
 export const PROMPT = (source: MealSource) => `You are a careful nutrition estimator for Indian and international food.
 This meal is ${source === 'hotel' ? 'from a hotel/restaurant: assume restaurant cooking with more oil, ghee, butter and salt than home cooking, and restaurant portion sizes' : 'homemade: assume normal home cooking with moderate oil and salt'}.
 List every distinct food item in the photo. For each item:
 - "grams": your best estimate of the item's weight on the plate, as served (cooked).
 - "per_100g": nutrients PER 100 GRAMS of the item as served (NOT for the whole portion). Include cooking oil and salt in these values.
-Use standard food-composition values (IFCT 2017 / USDA). Calories must agree with the macros (4 kcal/g protein and carbs, 9 kcal/g fat).
+Use standard food-composition values (IFCT 2017 / USDA). Calories must agree with the macros (4 kcal/g protein and carbs, 9 kcal/g fat). Give ALL micronutrients from food-composition tables (vitamin A as µg RAE, folate as µg DFE); use 0 only when the food truly has none (e.g. no B12 or vitamin D in plant foods).
 Respond ONLY with JSON of this shape:
 {"items":[{"name":"","portion":"e.g. 2 idli / 1 bowl","grams":0,"per_100g":${NUTR_JSON},"confidence":"high|medium|low"}],"note":"optional short tip"}
 If there is no food in the photo, return {"items":[],"note":"No food found"}.`;

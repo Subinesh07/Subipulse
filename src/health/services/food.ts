@@ -21,6 +21,13 @@ export const nutrientsSchema = z.object({
   calcium: z.number().min(0).max(10000),
   potassium: z.number().min(0).max(20000),
   vitC: z.number().min(0).max(5000),
+  // Newer micronutrients: older entries / backups may not have them.
+  magnesium: z.number().min(0).max(10000).default(0),
+  zinc: z.number().min(0).max(500).default(0),
+  vitA: z.number().min(0).max(100000).default(0),
+  folate: z.number().min(0).max(20000).default(0),
+  vitB12: z.number().min(0).max(1000).default(0),
+  vitD: z.number().min(0).max(1000).default(0),
 });
 
 const logSchema = z.object({
@@ -29,7 +36,7 @@ const logSchema = z.object({
   quantity: z.number().positive().max(100),
   unitLabel: z.string().trim().min(1).max(60),
   nutrients: nutrientsSchema,
-  source: z.enum(['photo', 'search', 'barcode', 'quick', 'saved']),
+  source: z.enum(['photo', 'search', 'barcode', 'quick', 'saved', 'plan']),
   kcalRange: z.object({ low: z.number().min(0), high: z.number().min(0) }).optional(),
 });
 export type NewLog = z.input<typeof logSchema>;

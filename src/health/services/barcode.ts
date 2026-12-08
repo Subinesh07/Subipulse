@@ -39,6 +39,12 @@ export function fromOpenFoodFacts(code: string, product: { product_name?: string
     calcium: g100('calcium') * 1000,
     potassium: g100('potassium') * 1000,
     vitC: g100('vitamin-c') * 1000,
+    magnesium: g100('magnesium') * 1000,
+    zinc: g100('zinc') * 1000,
+    vitA: g100('vitamin-a') * 1e6,
+    folate: (g100('vitamin-b9') || g100('folates')) * 1e6,
+    vitB12: g100('vitamin-b12') * 1e6,
+    vitD: g100('vitamin-d') * 1e6,
   }, { fixEnergy: false }); // printed labels are trusted for energy (some list only a few macros)
   const servingG = n(product.serving_quantity);
   const useServing = servingG > 0 && servingG <= 2000;

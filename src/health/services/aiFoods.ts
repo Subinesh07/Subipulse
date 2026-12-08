@@ -3,7 +3,7 @@ import type { FoodCategory, FoodItem } from '../data/foodTypes';
 import { fromPer100, sanitizePer100 } from '../domain/nutrition';
 import { askGemini, toNutrients, VisionError, type AnalyzeOptions } from './vision';
 
-const NUTR_JSON = '{"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"saturated_fat":0,"sodium_mg":0,"iron_mg":0,"calcium_mg":0,"potassium_mg":0,"vitamin_c_mg":0}';
+const NUTR_JSON = '{"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"saturated_fat":0,"sodium_mg":0,"potassium_mg":0,"calcium_mg":0,"iron_mg":0,"magnesium_mg":0,"zinc_mg":0,"vitamin_a_ug":0,"vitamin_c_mg":0,"vitamin_d_ug":0,"vitamin_b12_ug":0,"folate_ug":0}';
 
 export const FOOD_SEARCH_PROMPT = (query: string) => `You are a nutrition database for India.
 The user searched for: "${query.replace(/"/g, "'").slice(0, 80)}".
@@ -13,7 +13,7 @@ For each food give:
 - "category": "homemade" | "hotel" | "packaged" | "basic"
 - "serving": a common serving Indians eat (e.g. "1 small pack (27 g)", "1 piece", "1 bowl (150 g)") and "serving_grams": its weight in grams
 - "per_100g": nutrients PER 100 GRAMS (for packaged foods use the brand's label per 100 g when you know it)
-Calories must agree with the macros (4 kcal/g protein and carbs, 9 kcal/g fat).
+Calories must agree with the macros (4 kcal/g protein and carbs, 9 kcal/g fat). Give ALL micronutrients from food-composition tables (vitamin A as µg RAE, folate as µg DFE); use 0 only when the food truly has none (e.g. no B12 or vitamin D in plant foods).
 Respond ONLY with JSON: {"foods":[{"name":"","brand":"","category":"","serving":"","serving_grams":0,"per_100g":${NUTR_JSON}}]}
 If nothing edible matches, return {"foods":[]}.`;
 

@@ -386,6 +386,100 @@ describe('accuracy', () => {
   });
 });
 
+describe('micronutrients', () => {
+  it('every food carries all micronutrients and dishes lose some vitamin C and folate when cooked', () => {
+    for (const f of FOODS) for (const k of ['magnesium', 'zinc', 'vitA', 'folate', 'vitB12', 'vitD'] as const) expect(typeof f.per[k], `${f.name} ${k}`).toBe('number');
+    const egg = FOODS.find((f) => f.id === 'boiled-egg')!.per;
+    expect(egg.vitB12).toBeCloseTo(0.45, 1);
+    expect(egg.vitD).toBeCloseTo(1.0, 1);
+    expect(egg.vitA).toBeCloseTo(80, 0);
+    const dal = FOODS.find((f) => f.id === 'dal-toor-homemade')!.per;
+    expect(dal.folate).toBeCloseTo(456 * 0.3 * 0.65 + 19 * 0.15 * 0.65 + 15 * 0.2 * 0.65, 0);
+    expect(FOODS.find((f) => f.id === 'palak-paneer-homemade')!.per.vitA).toBeGreaterThan(600);
+  });
+  it('old entries without the new micronutrients still add up', () => {
+    const old = { ...ZERO } as Partial<typeof ZERO>;
+    delete old.magnesium;
+    delete old.vitD;
+    const total = sumLogs([{ nutrients: { ...old, kcal: 100 } } as FoodLog, { nutrients: { ...ZERO, kcal: 50, magnesium: 40, vitD: 2 } } as FoodLog]);
+    expect(total).toMatchObject({ kcal: 150, magnesium: 40, vitD: 2 });
+  });
+  it('reads micronutrients from barcode labels (grams → mg / µg)', () => {
+    const p = fromOpenFoodFacts('1', { product_name: 'Fortified oats', nutriments: { 'energy-kcal_100g': 380, proteins_100g: 12, carbohydrates_100g: 66, fat_100g: 7, magnesium_100g: 0.13, zinc_100g: 0.003, 'vitamin-d_100g': 0.000005, 'vitamin-b12_100g': 0.000001 } });
+    expect(p.per.magnesium).toBeCloseTo(130);
+    expect(p.per.zinc).toBeCloseTo(3);
+    expect(p.per.vitD).toBeCloseTo(5);
+    expect(p.per.vitB12).toBeCloseTo(1);
+  });
+  it('calculated targets include ICMR micronutrient RDAs', async () => {
+    const { calcTargets } = await import('./domain/targets');
+    const t = calcTargets({ weightKg: 65, heightCm: 175, age: 22, sex: 'male', activity: 'active', goal: 'maintain' }, DEFAULT_TARGETS).targets;
+    expect(t).toMatchObject({ magnesium: 440, zinc: 17, vitA: 1000, folate: 300, vitB12: 2.5, vitD: 15 });
+  });
+});
+
+describe('food plans', () => {
+  it('matches plan items to the food list only when confident', async () => {
+    const { matchFood } = await import('./services/foodPlan');
+    expect(matchFood('Idli')?.id).toBe('idli-homemade');
+    expect(matchFood('Egg white')?.id).toBe('egg-white-boiled');
+    expect(matchFood('boiled eggs')?.id).toBe('boiled-egg');
+    expect(matchFood('Quinoa salad')).toBeUndefined();
+    expect(matchFood('rice')?.id).toBe('steamed-rice');
+    expect(matchFood('Curd')?.id).toBe('curd');
+    expect(matchFood('dal')?.id).toBe('dal-toor-homemade');
+  });
+  it('reads a Gemini plan: food-list values where matched, checked Gemini values otherwise', async () => {
+    const { parsePlanReply, dayTotal, planDayForDate } = await import('./services/foodPlan');
+    const reply = {
+      name: 'Coach plan',
+      days: [
+        { label: 'Every day', weekdays: [], meals: [
+          { meal: 'Breakfast', time: '8:00', items: [{ name: 'Idli', amount: '3 pieces', grams: 120, count: 3, per_100g: { kcal: 999 } }, { name: 'Boiled egg', amount: '2', grams: 100, count: 2, per_100g: {} }] },
+          { meal: 'Post-workout', items: [{ name: 'Quinoa salad', amount: '1 bowl', grams: 200, per_100g: { kcal: 2000, protein: 4, carbs: 20, fat: 3, fiber: 3, magnesium_mg: 60, folate_ug: 40 } }] },
+          { meal: 'Evening snack', items: [{ name: 'Banana', amount: '1', grams: 118, count: 1, per_100g: {} }] },
+        ] },
+      ],
+    };
+    const plan = parsePlanReply(JSON.stringify(reply));
+    const day = plan.days[0]!;
+    expect(day.meals.map((m) => m.meal)).toEqual(['breakfast', 'snack']);
+    const idli = day.meals[0]!.items[0]!;
+    const ref = FOODS.find((f) => f.id === 'idli-homemade')!;
+    expect(idli).toMatchObject({ basis: 'food-list', grams: 120 });
+    expect(idli.nutrients.kcal).toBeCloseTo(ref.per.kcal * 3);
+    const quinoa = day.meals[1]!.items[0]!;
+    expect(quinoa.basis).toBe('gemini');
+    // 2000 kcal/100 g is impossible → corrected from macros (4×4 + 20×4 + 3×9 + 3×2 = 129) × 2
+    expect(quinoa.nutrients.kcal).toBeCloseTo(258);
+    expect(quinoa.nutrients.magnesium).toBeCloseTo(120);
+    expect(day.meals[1]!.items).toHaveLength(2); // post-workout + evening snack merged into Snacks
+    expect(planDayForDate(plan, 3)).toBe(day);
+    expect(dayTotal(day).kcal).toBeGreaterThan(400);
+  });
+  it('reads a typed plan offline, with per-day menus and grams', async () => {
+    const { parseTypedPlan, planDayForDate } = await import('./services/foodPlan');
+    const r = parseTypedPlan('Mon/Thu:\nBreakfast: 3 idli, sambar\nLunch: 150 g curd, 1 chapati, quinoa\nSunday:\nDinner - 2 boiled eggs');
+    expect(r.notFound).toEqual(['quinoa']);
+    expect(r.plan!.days).toHaveLength(2);
+    expect(r.plan!.days[0]).toMatchObject({ weekdays: [1, 4] });
+    const lunch = r.plan!.days[0]!.meals.find((m) => m.meal === 'lunch')!;
+    expect(lunch.items[0]).toMatchObject({ name: 'Curd', grams: 150 });
+    expect(lunch.items[0]!.nutrients.kcal).toBeCloseTo(91.5);
+    expect(planDayForDate(r.plan!, 7)?.meals[0]?.meal).toBe('dinner');
+    expect(planDayForDate(r.plan!, 2)).toBeUndefined();
+  });
+  it('saves a plan and logs a planned meal in one tap', async () => {
+    const { parseTypedPlan, savePlan, getPlan, logPlannedMeal } = await import('./services/foodPlan');
+    const { plan } = parseTypedPlan('Breakfast: 3 idli, sambar');
+    await savePlan(plan!);
+    const saved = (await getPlan())!;
+    await logPlannedMeal(saved.days[0]!.meals[0]!, TODAY);
+    const logs = await db.foodLogs.toArray();
+    expect(logs.map((l) => [l.name, l.source, l.meal]).sort()).toEqual([['Idli (homemade)', 'plan', 'breakfast'], ['Sambar (homemade)', 'plan', 'breakfast']]);
+  });
+});
+
 describe('restore backup', () => {
   it('round-trips an export, merges without duplicates, and keeps the API key', async () => {
     const { restoreBackup } = await import('./services/data');

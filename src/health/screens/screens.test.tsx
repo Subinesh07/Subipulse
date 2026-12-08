@@ -16,6 +16,7 @@ import { MePage } from './MePage';
 import { SearchPage } from './SearchPage';
 import { InsightsPage } from './InsightsPage';
 import { nextPos } from './RunPage';
+import { PlanPage } from './PlanPage';
 
 function renderAt(path: string) {
   return render(
@@ -31,6 +32,7 @@ function renderAt(path: string) {
           </Route>
           <Route path="/health/search" element={<SearchPage />} />
           <Route path="/health/insights" element={<InsightsPage />} />
+          <Route path="/health/plan" element={<PlanPage />} />
         </Routes>
       </MemoryRouter>
     </ToastProvider>,
@@ -206,5 +208,31 @@ describe('run timer', () => {
     p = nextPos(p, phases);
     expect(p).toEqual({ idx: 1, left: 0 });
     expect(nextPos(p, phases)).toEqual({ idx: 1, left: 0 });
+  });
+});
+
+describe('food plan', () => {
+  it('imports a typed plan, shows it on Today and logs a meal as planned', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T07:30:00'));
+    const user = userEvent.setup();
+    renderAt('/health/plan');
+    await user.type(await screen.findByLabelText('Plan text'), 'Breakfast: 3 idli, sambar{enter}Dinner: 3 chapati, dal');
+    await user.click(screen.getByRole('button', { name: 'Read plan' }));
+    expect(await screen.findByText('This plan gives you')).toBeInTheDocument();
+    expect(screen.getAllByText(/Calculated from Idli \(homemade\)/).length).toBe(1);
+    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(await screen.findByText(/3 idli, sambar/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Log as planned' })[0]!);
+    await waitFor(async () => expect(await db.foodLogs.count()).toBe(2));
+    expect((await db.foodLogs.toArray()).every((l) => l.meal === 'breakfast' && l.date === '2026-12-07')).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('shows all vitamins and minerals for today', async () => {
+    const user = userEvent.setup();
+    renderAt('/health');
+    await user.click(await screen.findByRole('button', { name: 'All nutrients today' }));
+    for (const label of ['Magnesium', 'Zinc', 'Vitamin A', 'Vitamin B12', 'Vitamin D', 'Folate']) expect(screen.getByText(label)).toBeInTheDocument();
   });
 });

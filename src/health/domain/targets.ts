@@ -45,7 +45,7 @@ const r5 = (x: number) => Math.round(x / 5) * 5;
  * energy — Mifflin-St Jeor × activity factor; protein — 1.4–1.8 g/kg for people doing resistance training (ISSN);
  * fat — 27 % of energy; carbs — the rest; fibre — 14 g per 1000 kcal; water — 35 ml/kg;
  * sodium ≤ 2000 mg (WHO); sugar ≤ 10 % and saturated fat ≤ 10 % of energy (WHO);
- * iron, calcium, vitamin C — ICMR-NIN 2020 RDA; potassium — 3500 mg (WHO).
+ * iron, calcium, magnesium, zinc, vitamins A, C, D, B12 and folate — ICMR-NIN 2020 RDA; potassium — 3500 mg (WHO).
  * Sleep and weight-goal targets are kept from `keep`.
  */
 export function calcTargets(d: BodyDetails, keep: Pick<Targets, 'sleepMin' | 'sleepMax' | 'weightMin' | 'weightMax'>): TargetCalc {
@@ -76,6 +76,12 @@ export function calcTargets(d: BodyDetails, keep: Pick<Targets, 'sleepMin' | 'sl
       calcium: 1000,
       potassium: 3500,
       vitC: male ? 80 : 65,
+      magnesium: male ? 440 : 370,
+      zinc: male ? 17 : 13.2,
+      vitA: male ? 1000 : 840,
+      folate: male ? 300 : 220,
+      vitB12: 2.5,
+      vitD: 15,
       sleepMin: keep.sleepMin,
       sleepMax: keep.sleepMax,
       weightMin: keep.weightMin,

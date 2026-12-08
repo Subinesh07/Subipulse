@@ -8,7 +8,7 @@ import { MEALS, MEAL_LABEL, ZERO, type Meal } from '../domain/types';
 import { analyzePlate, fileToBase64, VisionError, type DetectedItem, type MealSource } from '../services/vision';
 import { addFoodLogs, saveMeal } from '../services/food';
 import { isNative, takePhoto } from '../services/camera';
-import { Bar, PageHeader, Pill, Stepper } from '../components/bits';
+import { NutrientList, PageHeader, Pill, Stepper } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 
 type Row = DetectedItem;
@@ -230,16 +230,10 @@ export function ScanPage() {
 
           <section className="card p-4">
             <p className="text-[13px] font-semibold text-muted">Micronutrients</p>
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-              <Micro label="Fibre" v={`${fmt(total.fiber)} g`} p={pct(total.fiber, t.fiber)} />
-              <Micro label="Sugar" v={`${fmt(total.sugar)} g`} p={pct(total.sugar, t.sugarMax)} warn />
-              <Micro label="Sodium" v={`${fmt(total.sodium, 'mg')} mg`} p={pct(total.sodium, t.sodiumMax)} warn />
-              <Micro label="Sat. fat" v={`${fmt(total.satFat)} g`} p={pct(total.satFat, t.satFatMax)} warn />
-              <Micro label="Iron" v={`${fmt(total.iron)} mg`} p={pct(total.iron, t.iron)} />
-              <Micro label="Calcium" v={`${fmt(total.calcium, 'mg')} mg`} p={pct(total.calcium, t.calcium)} />
-              <Micro label="Potassium" v={`${fmt(total.potassium, 'mg')} mg`} p={pct(total.potassium, t.potassium)} />
-              <Micro label="Vitamin C" v={`${fmt(total.vitC)} mg`} p={pct(total.vitC, t.vitC)} />
+            <div className="mt-2.5">
+              <NutrientList total={total} targets={t} />
             </div>
+            <p className="mt-2 text-[11px] text-faint">Bars show this meal against your whole day's target.</p>
           </section>
 
           {total.sodium > t.sodiumMax * 0.4 || note ? (
@@ -299,15 +293,3 @@ function Macro({ label, v, color }: { label: string; v: number; color: string })
   );
 }
 
-function Micro({ label, v, p, warn }: { label: string; v: string; p: number; warn?: boolean }) {
-  return (
-    <div className="rounded-2xl bg-bg p-2.5">
-      <div className="flex justify-between text-xs">
-        <span className="text-muted">{label}</span>
-        <span className="font-bold">{v}</span>
-      </div>
-      <Bar className="mt-1.5 h-1.5" value={p} color={warn && p > 50 ? 'var(--color-carbs)' : 'var(--color-accent)'} />
-      <p className="mt-1 text-[11px] text-faint">{p}% of {warn ? 'limit' : 'day'}</p>
-    </div>
-  );
-}

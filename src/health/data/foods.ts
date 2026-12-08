@@ -26,7 +26,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.26,
    "calcium": 9.0,
    "potassium": 53.1,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 13.7,
+   "zinc": 0.27,
+   "vitA": 0.0,
+   "folate": 17.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -53,7 +59,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.29,
    "calcium": 10.1,
    "potassium": 59.8,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 15.4,
+   "zinc": 0.3,
+   "vitA": 0.0,
+   "folate": 19.1,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -81,7 +93,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.57,
    "calcium": 19.8,
    "potassium": 118.4,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 30.5,
+   "zinc": 0.59,
+   "vitA": 0.1,
+   "folate": 38.1,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -109,7 +127,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.7,
    "calcium": 24.3,
    "potassium": 145.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 37.4,
+   "zinc": 0.72,
+   "vitA": 0.1,
+   "folate": 46.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -136,7 +160,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.17,
    "calcium": 32.9,
    "potassium": 445.1,
-   "vitC": 15.3
+   "vitC": 8.4,
+   "magnesium": 48.6,
+   "zinc": 0.83,
+   "vitA": 0.1,
+   "folate": 47.4,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -163,7 +193,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.47,
    "calcium": 42.0,
    "potassium": 565.0,
-   "vitC": 19.6
+   "vitC": 10.8,
+   "magnesium": 60.7,
+   "zinc": 1.03,
+   "vitA": 27.5,
+   "folate": 58.5,
+   "vitB12": 0.01,
+   "vitD": 0.06
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -190,7 +226,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.56,
    "calcium": 12.6,
    "potassium": 93.1,
-   "vitC": 0.7
+   "vitC": 0.4,
+   "magnesium": 20.0,
+   "zinc": 0.53,
+   "vitA": 0.0,
+   "folate": 16.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -219,7 +261,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.18,
    "calcium": 98.0,
    "potassium": 151.2,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 47.6,
+   "zinc": 0.74,
+   "vitA": 0.3,
+   "folate": 25.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -246,7 +294,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.95,
    "calcium": 32.5,
    "potassium": 340.2,
-   "vitC": 13.8
+   "vitC": 7.6,
+   "magnesium": 32.5,
+   "zinc": 0.68,
+   "vitA": 131.8,
+   "folate": 60.2,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -273,7 +327,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.8,
    "calcium": 28.7,
    "potassium": 294.8,
-   "vitC": 12.7
+   "vitC": 7.0,
+   "magnesium": 27.7,
+   "zinc": 0.58,
+   "vitA": 119.2,
+   "folate": 50.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -300,7 +360,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.55,
    "calcium": 5.3,
    "potassium": 79.7,
-   "vitC": 0.6
+   "vitC": 0.3,
+   "magnesium": 8.3,
+   "zinc": 0.27,
+   "vitA": 0.1,
+   "folate": 13.4,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -327,7 +393,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.55,
    "calcium": 5.3,
    "potassium": 79.7,
-   "vitC": 0.6
+   "vitC": 0.3,
+   "magnesium": 8.3,
+   "zinc": 0.27,
+   "vitA": 0.1,
+   "folate": 13.4,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -354,7 +426,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.11,
    "calcium": 24.1,
    "potassium": 223.8,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 47.1,
+   "zinc": 1.01,
+   "vitA": 68.1,
+   "folate": 63.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -381,7 +459,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.12,
    "calcium": 23.5,
    "potassium": 217.9,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 47.7,
+   "zinc": 1.02,
+   "vitA": 118.4,
+   "folate": 59.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -406,7 +490,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.75,
    "calcium": 19.2,
    "potassium": 165.0,
-   "vitC": 5.5
+   "vitC": 3.0,
+   "magnesium": 29.6,
+   "zinc": 0.64,
+   "vitA": 50.0,
+   "folate": 30.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -431,7 +521,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.7,
    "calcium": 17.2,
    "potassium": 148.8,
-   "vitC": 4.4
+   "vitC": 2.4,
+   "magnesium": 27.5,
+   "zinc": 0.6,
+   "vitA": 37.5,
+   "folate": 28.2,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -458,7 +554,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.92,
    "calcium": 24.6,
    "potassium": 225.7,
-   "vitC": 5.4
+   "vitC": 3.0,
+   "magnesium": 32.5,
+   "zinc": 0.86,
+   "vitA": 0.0,
+   "folate": 20.2,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -487,7 +589,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.81,
    "calcium": 28.4,
    "potassium": 201.0,
-   "vitC": 0.2
+   "vitC": 0.1,
+   "magnesium": 53.7,
+   "zinc": 0.68,
+   "vitA": 0.2,
+   "folate": 82.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -516,7 +624,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.89,
    "calcium": 31.2,
    "potassium": 220.7,
-   "vitC": 0.2
+   "vitC": 0.1,
+   "magnesium": 59.0,
+   "zinc": 0.74,
+   "vitA": 0.2,
+   "folate": 90.2,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -545,7 +659,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.2,
    "calcium": 9.0,
    "potassium": 94.5,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 41.1,
+   "zinc": 0.78,
+   "vitA": 0.0,
+   "folate": 8.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -574,7 +694,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.32,
    "calcium": 10.1,
    "potassium": 104.2,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 45.2,
+   "zinc": 0.86,
+   "vitA": 33.6,
+   "folate": 9.4,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -602,7 +728,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.6,
    "calcium": 7.6,
    "potassium": 53.5,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 11.0,
+   "zinc": 0.35,
+   "vitA": 0.0,
+   "folate": 8.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -630,7 +762,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.72,
    "calcium": 9.2,
    "potassium": 64.3,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 13.2,
+   "zinc": 0.42,
+   "vitA": 0.0,
+   "folate": 10.1,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -657,7 +795,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.6,
    "calcium": 4.5,
    "potassium": 47.3,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 20.6,
+   "zinc": 0.39,
+   "vitA": 0.0,
+   "folate": 4.3,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -684,7 +828,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.68,
    "calcium": 5.1,
    "potassium": 53.6,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 23.3,
+   "zinc": 0.44,
+   "vitA": 0.0,
+   "folate": 4.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -714,7 +864,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.44,
    "calcium": 15.4,
    "potassium": 63.2,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 13.8,
+   "zinc": 0.6,
+   "vitA": 0.0,
+   "folate": 2.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA (cooked from raw)"
  },
@@ -741,7 +897,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.42,
    "calcium": 132.4,
    "potassium": 201.1,
-   "vitC": 0.5
+   "vitC": 0.3,
+   "magnesium": 22.0,
+   "zinc": 1.03,
+   "vitA": 27.0,
+   "folate": 6.6,
+   "vitB12": 0.37,
+   "vitD": 0.1
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -768,7 +930,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.47,
    "calcium": 140.5,
    "potassium": 216.4,
-   "vitC": 0.6
+   "vitC": 0.3,
+   "magnesium": 24.0,
+   "zinc": 1.1,
+   "vitA": 68.1,
+   "folate": 7.2,
+   "vitB12": 0.39,
+   "vitD": 0.26
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -793,7 +961,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.81,
    "calcium": 23.0,
    "potassium": 119.7,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 27.2,
+   "zinc": 0.86,
+   "vitA": 0.0,
+   "folate": 15.3,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -820,7 +994,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.11,
    "calcium": 73.1,
    "potassium": 347.7,
-   "vitC": 19.9
+   "vitC": 10.9,
+   "magnesium": 40.7,
+   "zinc": 1.26,
+   "vitA": 204.1,
+   "folate": 28.8,
+   "vitB12": 0.06,
+   "vitD": 0.01
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -847,7 +1027,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.26,
    "calcium": 86.1,
    "potassium": 387.8,
-   "vitC": 20.7
+   "vitC": 11.4,
+   "magnesium": 46.1,
+   "zinc": 1.48,
+   "vitA": 272.6,
+   "folate": 31.1,
+   "vitB12": 0.07,
+   "vitD": 0.02
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -875,7 +1061,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.53,
    "calcium": 56.1,
    "potassium": 377.7,
-   "vitC": 2.3
+   "vitC": 1.3,
+   "magnesium": 45.3,
+   "zinc": 2.2,
+   "vitA": 34.0,
+   "folate": 12.6,
+   "vitB12": 0.43,
+   "vitD": 0.12
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -903,7 +1095,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.9,
    "calcium": 72.9,
    "potassium": 469.6,
-   "vitC": 3.1
+   "vitC": 1.7,
+   "magnesium": 56.5,
+   "zinc": 2.73,
+   "vitA": 125.4,
+   "folate": 16.0,
+   "vitB12": 0.52,
+   "vitD": 0.14
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -930,7 +1128,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.01,
    "calcium": 42.9,
    "potassium": 256.7,
-   "vitC": 13.2
+   "vitC": 7.3,
+   "magnesium": 33.7,
+   "zinc": 1.06,
+   "vitA": 150.0,
+   "folate": 19.8,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -957,7 +1161,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.96,
    "calcium": 57.6,
    "potassium": 402.2,
-   "vitC": 8.8
+   "vitC": 4.8,
+   "magnesium": 48.2,
+   "zinc": 2.2,
+   "vitA": 161.0,
+   "folate": 25.4,
+   "vitB12": 0.48,
+   "vitD": 0.57
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -984,7 +1194,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.68,
    "calcium": 39.9,
    "potassium": 304.9,
-   "vitC": 13.2
+   "vitC": 7.3,
+   "magnesium": 37.0,
+   "zinc": 0.78,
+   "vitA": 150.0,
+   "folate": 26.7,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1014,7 +1230,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.26,
    "calcium": 27.6,
    "potassium": 399.4,
-   "vitC": 3.9
+   "vitC": 2.1,
+   "magnesium": 40.3,
+   "zinc": 0.89,
+   "vitA": 9.3,
+   "folate": 92.7,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1044,7 +1266,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.06,
    "calcium": 24.3,
    "potassium": 344.7,
-   "vitC": 3.9
+   "vitC": 2.1,
+   "magnesium": 34.2,
+   "zinc": 0.75,
+   "vitA": 59.5,
+   "folate": 77.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1069,7 +1297,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.32,
    "calcium": 8.0,
    "potassium": 149.9,
-   "vitC": 5.5
+   "vitC": 3.0,
+   "magnesium": 10.5,
+   "zinc": 0.21,
+   "vitA": 16.9,
+   "folate": 18.7,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1094,7 +1328,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.28,
    "calcium": 7.3,
    "potassium": 138.9,
-   "vitC": 5.5
+   "vitC": 3.0,
+   "magnesium": 9.3,
+   "zinc": 0.18,
+   "vitA": 16.9,
+   "folate": 15.8,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1121,7 +1361,13 @@ export const FOODS: FoodItem[] = [
    "iron": 3.01,
    "calcium": 59.1,
    "potassium": 599.8,
-   "vitC": 7.5
+   "vitC": 4.1,
+   "magnesium": 54.8,
+   "zinc": 1.07,
+   "vitA": 12.6,
+   "folate": 95.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1148,7 +1394,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.6,
    "calcium": 53.0,
    "potassium": 530.5,
-   "vitC": 7.3
+   "vitC": 4.0,
+   "magnesium": 47.9,
+   "zinc": 0.94,
+   "vitA": 40.0,
+   "folate": 82.9,
+   "vitB12": 0.01,
+   "vitD": 0.06
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1176,7 +1428,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.31,
    "calcium": 45.8,
    "potassium": 413.9,
-   "vitC": 7.4
+   "vitC": 4.0,
+   "magnesium": 46.1,
+   "zinc": 1.3,
+   "vitA": 13.7,
+   "folate": 132.7,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1204,7 +1462,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.12,
    "calcium": 42.8,
    "potassium": 387.7,
-   "vitC": 7.2
+   "vitC": 4.0,
+   "magnesium": 42.6,
+   "zinc": 1.19,
+   "vitA": 13.6,
+   "folate": 121.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1233,7 +1497,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.73,
    "calcium": 32.8,
    "potassium": 253.5,
-   "vitC": 20.1
+   "vitC": 11.0,
+   "magnesium": 23.3,
+   "zinc": 0.49,
+   "vitA": 225.0,
+   "folate": 24.8,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1262,7 +1532,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.7,
    "calcium": 31.1,
    "potassium": 241.1,
-   "vitC": 19.0
+   "vitC": 10.4,
+   "magnesium": 22.1,
+   "zinc": 0.47,
+   "vitA": 212.5,
+   "folate": 23.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1290,7 +1566,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.99,
    "calcium": 18.1,
    "potassium": 532.0,
-   "vitC": 24.8
+   "vitC": 13.6,
+   "magnesium": 29.1,
+   "zinc": 0.39,
+   "vitA": 0.0,
+   "folate": 13.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1318,7 +1600,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.95,
    "calcium": 17.6,
    "potassium": 510.8,
-   "vitC": 23.8
+   "vitC": 13.1,
+   "magnesium": 28.0,
+   "zinc": 0.37,
+   "vitA": 0.0,
+   "folate": 13.1,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1343,7 +1631,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.24,
    "calcium": 37.4,
    "potassium": 368.2,
-   "vitC": 15.7
+   "vitC": 8.7,
+   "magnesium": 47.7,
+   "zinc": 0.83,
+   "vitA": 175.9,
+   "folate": 80.8,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1370,7 +1664,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.4,
    "calcium": 179.6,
    "potassium": 266.1,
-   "vitC": 10.4
+   "vitC": 5.7,
+   "magnesium": 25.6,
+   "zinc": 2.31,
+   "vitA": 169.2,
+   "folate": 14.8,
+   "vitB12": 0.48,
+   "vitD": 0.16
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1397,7 +1697,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.89,
    "calcium": 188.6,
    "potassium": 292.3,
-   "vitC": 8.3
+   "vitC": 4.6,
+   "magnesium": 47.3,
+   "zinc": 2.77,
+   "vitA": 312.9,
+   "folate": 13.0,
+   "vitB12": 0.52,
+   "vitD": 0.58
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1424,7 +1730,13 @@ export const FOODS: FoodItem[] = [
    "iron": 3.4,
    "calcium": 248.5,
    "potassium": 758.9,
-   "vitC": 35.2
+   "vitC": 19.4,
+   "magnesium": 108.8,
+   "zinc": 2.29,
+   "vitA": 670.8,
+   "folate": 157.7,
+   "vitB12": 0.36,
+   "vitD": 0.12
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1451,7 +1763,13 @@ export const FOODS: FoodItem[] = [
    "iron": 3.43,
    "calcium": 277.9,
    "potassium": 780.3,
-   "vitC": 35.3
+   "vitC": 19.4,
+   "magnesium": 111.7,
+   "zinc": 2.59,
+   "vitA": 784.6,
+   "folate": 158.8,
+   "vitB12": 0.45,
+   "vitD": 0.42
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1479,7 +1797,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.03,
    "calcium": 20.7,
    "potassium": 333.1,
-   "vitC": 5.6
+   "vitC": 3.1,
+   "magnesium": 28.8,
+   "zinc": 1.39,
+   "vitA": 40.5,
+   "folate": 10.7,
+   "vitB12": 0.37,
+   "vitD": 0.1
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1507,7 +1831,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.06,
    "calcium": 25.8,
    "potassium": 357.1,
-   "vitC": 6.7
+   "vitC": 3.7,
+   "magnesium": 30.2,
+   "zinc": 1.42,
+   "vitA": 63.2,
+   "folate": 11.9,
+   "vitB12": 0.38,
+   "vitD": 0.18
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1534,7 +1864,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.67,
    "calcium": 24.5,
    "potassium": 459.6,
-   "vitC": 7.1
+   "vitC": 3.9,
+   "magnesium": 30.3,
+   "zinc": 4.12,
+   "vitA": 12.6,
+   "folate": 11.1,
+   "vitB12": 1.13,
+   "vitD": 0.1
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1561,7 +1897,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.67,
    "calcium": 24.6,
    "potassium": 459.6,
-   "vitC": 7.1
+   "vitC": 3.9,
+   "magnesium": 30.3,
+   "zinc": 4.12,
+   "vitA": 12.6,
+   "folate": 11.1,
+   "vitB12": 1.13,
+   "vitD": 0.1
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1588,7 +1930,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.18,
    "calcium": 40.5,
    "potassium": 493.3,
-   "vitC": 6.3
+   "vitC": 3.5,
+   "magnesium": 39.0,
+   "zinc": 0.7,
+   "vitA": 27.6,
+   "folate": 14.2,
+   "vitB12": 1.5,
+   "vitD": 2.5
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1615,7 +1963,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.23,
    "calcium": 40.9,
    "potassium": 500.5,
-   "vitC": 6.4
+   "vitC": 3.5,
+   "magnesium": 39.7,
+   "zinc": 0.73,
+   "vitA": 27.6,
+   "folate": 14.5,
+   "vitB12": 1.5,
+   "vitD": 2.5
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1642,7 +1996,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.84,
    "calcium": 26.0,
    "potassium": 313.9,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 30.6,
+   "zinc": 0.51,
+   "vitA": 12.1,
+   "folate": 16.6,
+   "vitB12": 1.2,
+   "vitD": 2.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1669,7 +2029,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.97,
    "calcium": 28.5,
    "potassium": 348.3,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 35.5,
+   "zinc": 0.59,
+   "vitA": 12.9,
+   "folate": 22.6,
+   "vitB12": 1.27,
+   "vitD": 2.12
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1697,7 +2063,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.95,
    "calcium": 69.5,
    "potassium": 291.3,
-   "vitC": 8.4
+   "vitC": 4.6,
+   "magnesium": 20.4,
+   "zinc": 1.43,
+   "vitA": 176.8,
+   "folate": 39.4,
+   "vitB12": 0.89,
+   "vitD": 2.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1725,7 +2097,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.95,
    "calcium": 69.6,
    "potassium": 291.3,
-   "vitC": 8.4
+   "vitC": 4.6,
+   "magnesium": 20.4,
+   "zinc": 1.43,
+   "vitA": 176.8,
+   "folate": 39.4,
+   "vitB12": 0.89,
+   "vitD": 2.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1753,7 +2131,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.78,
    "calcium": 59.6,
    "potassium": 159.9,
-   "vitC": 1.1
+   "vitC": 0.6,
+   "magnesium": 13.5,
+   "zinc": 1.32,
+   "vitA": 160.0,
+   "folate": 32.4,
+   "vitB12": 0.89,
+   "vitD": 2.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1781,7 +2165,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.78,
    "calcium": 59.7,
    "potassium": 160.0,
-   "vitC": 1.1
+   "vitC": 0.6,
+   "magnesium": 13.5,
+   "zinc": 1.32,
+   "vitA": 160.0,
+   "folate": 32.4,
+   "vitB12": 0.89,
+   "vitD": 2.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1808,7 +2198,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.0,
    "calcium": 15.1,
    "potassium": 256.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 29.0,
+   "zinc": 1.0,
+   "vitA": 9.0,
+   "folate": 4.0,
+   "vitB12": 0.34,
+   "vitD": 0.1
   },
   "source": "USDA (roasted breast) + oil & salt"
  },
@@ -1836,7 +2232,13 @@ export const FOODS: FoodItem[] = [
    "iron": 4.1,
    "calcium": 102.8,
    "potassium": 796.7,
-   "vitC": 4.2
+   "vitC": 2.3,
+   "magnesium": 120.2,
+   "zinc": 1.05,
+   "vitA": 9.2,
+   "folate": 83.7,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1866,7 +2268,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.46,
    "calcium": 162.2,
    "potassium": 827.3,
-   "vitC": 35.8
+   "vitC": 19.8,
+   "magnesium": 85.5,
+   "zinc": 2.49,
+   "vitA": 359.7,
+   "folate": 93.2,
+   "vitB12": 0.22,
+   "vitD": 0.06
   },
   "source": "Sum of components: 1.6× Steamed rice + 1× Sambar (hotel) + 1× Vegetable poriyal (hotel) + 0.7× Rasam (hotel)"
  },
@@ -1895,7 +2303,13 @@ export const FOODS: FoodItem[] = [
    "iron": 3.93,
    "calcium": 187.2,
    "potassium": 1195.0,
-   "vitC": 49.9
+   "vitC": 27.5,
+   "magnesium": 137.0,
+   "zinc": 3.65,
+   "vitA": 516.5,
+   "folate": 163.0,
+   "vitB12": 0.15,
+   "vitD": 0.1
   },
   "source": "Sum of components: 2.2× Steamed rice + 1× Sambar (hotel) + 1× Rasam (hotel) + 1× Vegetable poriyal (hotel) + 0.8× Kootu (homemade) + 0.4× Curd rice (hotel)"
  },
@@ -1922,7 +2336,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.58,
    "calcium": 8.1,
    "potassium": 175.5,
-   "vitC": 6.9
+   "vitC": 3.8,
+   "magnesium": 13.6,
+   "zinc": 0.28,
+   "vitA": 0.0,
+   "folate": 7.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1951,7 +2371,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.85,
    "calcium": 8.9,
    "potassium": 270.1,
-   "vitC": 3.5
+   "vitC": 1.9,
+   "magnesium": 35.7,
+   "zinc": 0.48,
+   "vitA": 1.5,
+   "folate": 47.8,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -1978,7 +2404,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.86,
    "calcium": 83.0,
    "potassium": 371.1,
-   "vitC": 6.6
+   "vitC": 3.6,
+   "magnesium": 46.1,
+   "zinc": 1.93,
+   "vitA": 107.0,
+   "folate": 40.0,
+   "vitB12": 0.36,
+   "vitD": 0.16
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)"
  },
@@ -2006,7 +2438,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.88,
    "calcium": 20.4,
    "potassium": 177.1,
-   "vitC": 0.1
+   "vitC": 0.0,
+   "magnesium": 38.4,
+   "zinc": 0.64,
+   "vitA": 0.8,
+   "folate": 17.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Recipe calculation (USDA / IFCT ingredients)",
   "note": "Generic recipe (dates, peanuts, oats, flax). Create your own food for your exact recipe."
@@ -2036,7 +2474,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.88,
    "calcium": 28.0,
    "potassium": 69.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 6.0,
+   "zinc": 0.65,
+   "vitA": 80.0,
+   "folate": 23.5,
+   "vitB12": 0.45,
+   "vitD": 1.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2063,7 +2507,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.03,
    "calcium": 2.3,
    "potassium": 53.8,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 3.6,
+   "zinc": 0.01,
+   "vitA": 0.0,
+   "folate": 1.3,
+   "vitB12": 0.03,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2092,7 +2542,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.15,
    "calcium": 181.5,
    "potassium": 232.5,
-   "vitC": 0.8
+   "vitC": 0.8,
+   "magnesium": 18.0,
+   "zinc": 0.89,
+   "vitA": 40.5,
+   "folate": 10.5,
+   "vitB12": 0.56,
+   "vitD": 0.15
   },
   "source": "IFCT / USDA"
  },
@@ -2120,7 +2576,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.06,
    "calcium": 75.2,
    "potassium": 96.1,
-   "vitC": 0.3
+   "vitC": 0.3,
+   "magnesium": 7.4,
+   "zinc": 0.37,
+   "vitA": 16.7,
+   "folate": 4.3,
+   "vitB12": 0.23,
+   "vitD": 0.06
   },
   "source": "Recipe calculation (curd + water + salt)"
  },
@@ -2147,7 +2609,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.2,
    "calcium": 208.0,
    "potassium": 100.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 20.0,
+   "zinc": 2.7,
+   "vitA": 180.0,
+   "folate": 10.0,
+   "vitB12": 0.6,
+   "vitD": 0.2
   },
   "source": "IFCT 2017"
  },
@@ -2172,7 +2640,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.7,
    "calcium": 350.0,
    "potassium": 237.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 58.0,
+   "zinc": 1.57,
+   "vitA": 8.0,
+   "folate": 29.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2199,7 +2673,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.31,
    "calcium": 5.9,
    "potassium": 422.4,
-   "vitC": 10.3
+   "vitC": 10.3,
+   "magnesium": 31.9,
+   "zinc": 0.18,
+   "vitA": 3.5,
+   "folate": 23.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2224,7 +2704,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.22,
    "calcium": 10.9,
    "potassium": 194.7,
-   "vitC": 8.4
+   "vitC": 8.4,
+   "magnesium": 9.1,
+   "zinc": 0.07,
+   "vitA": 5.5,
+   "folate": 5.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2251,7 +2737,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.26,
    "calcium": 18.0,
    "potassium": 417.0,
-   "vitC": 228.0
+   "vitC": 228.0,
+   "magnesium": 22.0,
+   "zinc": 0.23,
+   "vitA": 31.0,
+   "folate": 49.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2276,7 +2768,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.13,
    "calcium": 52.0,
    "potassium": 235.3,
-   "vitC": 69.2
+   "vitC": 69.2,
+   "magnesium": 13.0,
+   "zinc": 0.09,
+   "vitA": 14.3,
+   "folate": 39.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2301,7 +2799,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.36,
    "calcium": 29.0,
    "potassium": 263.9,
-   "vitC": 88.3
+   "vitC": 88.3,
+   "magnesium": 30.4,
+   "zinc": 0.12,
+   "vitA": 68.2,
+   "folate": 53.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2326,7 +2830,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.36,
    "calcium": 10.6,
    "potassium": 170.2,
-   "vitC": 12.3
+   "vitC": 12.3,
+   "magnesium": 15.2,
+   "zinc": 0.15,
+   "vitA": 42.6,
+   "folate": 4.6,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2354,7 +2864,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.69,
    "calcium": 16.2,
    "potassium": 197.4,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 52.8,
+   "zinc": 0.99,
+   "vitA": 0.0,
+   "folate": 43.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2382,7 +2898,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.47,
    "calcium": 17.4,
    "potassium": 253.8,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 42.0,
+   "zinc": 0.9,
+   "vitA": 1.5,
+   "folate": 45.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "IFCT 2017"
  },
@@ -2409,7 +2931,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.44,
    "calcium": 32.3,
    "potassium": 88.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 32.4,
+   "zinc": 0.37,
+   "vitA": 0.0,
+   "folate": 5.3,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2437,7 +2965,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.88,
    "calcium": 21.6,
    "potassium": 171.6,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 70.8,
+   "zinc": 1.59,
+   "vitA": 0.0,
+   "folate": 22.4,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2465,7 +2999,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.9,
    "calcium": 13.0,
    "potassium": 149.0,
-   "vitC": 13.2
+   "vitC": 13.2,
+   "magnesium": 21.0,
+   "zinc": 0.41,
+   "vitA": 1.0,
+   "folate": 61.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2493,7 +3033,13 @@ export const FOODS: FoodItem[] = [
    "iron": 5.0,
    "calcium": 120.0,
    "potassium": 900.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 145.0,
+   "zinc": 1.23,
+   "vitA": 1.0,
+   "folate": 152.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Nutrela label"
  },
@@ -2521,7 +3067,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.3,
    "calcium": 120.0,
    "potassium": 156.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 45.0,
+   "zinc": 0.6,
+   "vitA": 0.0,
+   "folate": 9.0,
+   "vitB12": 0.45,
+   "vitD": 0.0
   },
   "source": "Typical whey concentrate label"
  },
@@ -2548,7 +3100,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.25,
    "calcium": 80.0,
    "potassium": 125.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 40.0,
+   "zinc": 0.75,
+   "vitA": 0.0,
+   "folate": 25.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Typical Indian brown bread label"
  },
@@ -2573,7 +3131,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.3,
    "calcium": 6.9,
    "potassium": 89.3,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 26.9,
+   "zinc": 0.4,
+   "vitA": 0.0,
+   "folate": 13.9,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2600,7 +3164,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.5,
    "calcium": 7.5,
    "potassium": 30.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 5.0,
+   "zinc": 0.12,
+   "vitA": 0.0,
+   "folate": 2.5,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Typical Marie biscuit label"
  },
@@ -2627,7 +3197,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.38,
    "calcium": 14.6,
    "potassium": 143.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 45.6,
+   "zinc": 0.66,
+   "vitA": 0.4,
+   "folate": 2.4,
+   "vitB12": 0.06,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2654,7 +3230,13 @@ export const FOODS: FoodItem[] = [
    "iron": 2.57,
    "calcium": 201.2,
    "potassium": 184.0,
-   "vitC": 1.3
+   "vitC": 1.3,
+   "magnesium": 25.7,
+   "zinc": 1.5,
+   "vitA": 74.9,
+   "folate": 57.8,
+   "vitB12": 0.54,
+   "vitD": 0.21
   },
   "source": "USDA FoodData Central"
  },
@@ -2682,7 +3264,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.7,
    "calcium": 57.6,
    "potassium": 600.0,
-   "vitC": 5.8
+   "vitC": 5.8,
+   "magnesium": 60.0,
+   "zinc": 0.24,
+   "vitA": 0.0,
+   "folate": 7.2,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  },
@@ -2709,7 +3297,13 @@ export const FOODS: FoodItem[] = [
    "iron": 1.0,
    "calcium": 20.0,
    "potassium": 150.0,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 25.0,
+   "zinc": 0.25,
+   "vitA": 0.0,
+   "folate": 0.0,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "Typical street juice (no ice) estimate"
  },
@@ -2736,7 +3330,13 @@ export const FOODS: FoodItem[] = [
    "iron": 0.0,
    "calcium": 4.8,
    "potassium": 117.6,
-   "vitC": 0.0
+   "vitC": 0.0,
+   "magnesium": 7.2,
+   "zinc": 0.05,
+   "vitA": 0.0,
+   "folate": 4.8,
+   "vitB12": 0.0,
+   "vitD": 0.0
   },
   "source": "USDA FoodData Central"
  }

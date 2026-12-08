@@ -14,6 +14,7 @@ import { BarcodePage } from '@/health/screens/BarcodePage';
 import { RunPage } from '@/health/screens/RunPage';
 import { InsightsPage } from '@/health/screens/InsightsPage';
 import { PhotosPage } from '@/health/screens/PhotosPage';
+import { PlanPage } from '@/health/screens/PlanPage';
 import { seedDefaults } from '@/health/services/food';
 
 export function App() {
@@ -39,6 +40,7 @@ export function App() {
             <Route path="/health/run" element={<RunPage />} />
             <Route path="/health/insights" element={<InsightsPage />} />
             <Route path="/health/photos" element={<PhotosPage />} />
+            <Route path="/health/plan" element={<PlanPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </HashRouter>

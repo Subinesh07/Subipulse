@@ -1,6 +1,6 @@
 import { addDays, lastNDates, planDayFor } from './dates';
 import { sumLogs } from './nutrition';
-import type { FoodLog, LocalDate, SleepLog, Targets, WaterLog } from './types';
+import { MICROS, type FoodLog, type LocalDate, type NutrientKey, type SleepLog, type Targets, type WaterLog } from './types';
 
 export interface Insight {
   id: string;
@@ -118,14 +118,8 @@ export function weeklyInsights(today: LocalDate, logs: readonly FoodLog[], sleep
   return out;
 }
 
-export interface MicroGap { key: 'fiber' | 'vitC' | 'iron' | 'calcium' | 'potassium'; label: string; value: number; target: number; unit: 'g' | 'mg' }
+export interface MicroGap { key: NutrientKey; label: string; value: number; target: number; unit: 'g' | 'mg' | 'µg'; limit: boolean }
 
 export function microGaps(s: WeekSummary, t: Targets): MicroGap[] {
-  return [
-    { key: 'fiber', label: 'Fibre', value: s.avg.fiber, target: t.fiber, unit: 'g' },
-    { key: 'vitC', label: 'Vitamin C', value: s.avg.vitC, target: t.vitC, unit: 'mg' },
-    { key: 'iron', label: 'Iron', value: s.avg.iron, target: t.iron, unit: 'mg' },
-    { key: 'calcium', label: 'Calcium', value: s.avg.calcium, target: t.calcium, unit: 'mg' },
-    { key: 'potassium', label: 'Potassium', value: s.avg.potassium, target: t.potassium, unit: 'mg' },
-  ];
+  return MICROS.map((m) => ({ key: m.key, label: m.label, value: s.avg[m.key] ?? 0, target: t[m.target], unit: m.unit, limit: !!m.limit }));
 }
