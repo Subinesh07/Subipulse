@@ -252,3 +252,18 @@ describe('training plan upload', () => {
     expect(screen.getByText('Bench press')).toBeInTheDocument();
   });
 });
+
+describe('coach on Today', () => {
+  it('shows a one-tap fix for a duplicate entry', async () => {
+    const { addFoodLog } = await import('../services/food');
+    const today = (await import('../domain/dates')).toLocalDate();
+    const n = { kcal: 160, protein: 4, carbs: 26, fat: 4, fiber: 1, sugar: 0, satFat: 0, sodium: 200, iron: 0, calcium: 0, potassium: 0, vitC: 0, magnesium: 0, zinc: 0, vitA: 0, folate: 0, vitB12: 0, vitD: 0 };
+    await addFoodLog({ meal: 'breakfast', name: 'Plain dosa', quantity: 1, unitLabel: '1 dosa', nutrients: n, source: 'search' }, today);
+    await addFoodLog({ meal: 'breakfast', name: 'Plain dosa', quantity: 1, unitLabel: '1 dosa', nutrients: n, source: 'search' }, today);
+    const user = userEvent.setup();
+    renderAt('/health');
+    expect(await screen.findByText('Plain dosa logged twice?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove the extra one' }));
+    await waitFor(async () => expect(await db.foodLogs.count()).toBe(1));
+  });
+});

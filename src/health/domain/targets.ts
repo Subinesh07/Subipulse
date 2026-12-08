@@ -14,10 +14,10 @@ export interface BodyDetails {
 }
 
 export const ACTIVITY: Record<Activity, { factor: number; label: string; hint: string }> = {
-  light: { factor: 1.375, label: 'Light', hint: 'Desk job, 1–3 workouts a week' },
-  moderate: { factor: 1.55, label: 'Moderate', hint: '3–5 workouts a week' },
-  active: { factor: 1.725, label: 'Active', hint: '6 workouts a week' },
-  very: { factor: 1.9, label: 'Very active', hint: 'Physical job + daily training' },
+  light: { factor: 1.375, label: 'Light', hint: 'Desk job or classes, 1–3 workouts a week' },
+  moderate: { factor: 1.55, label: 'Moderate', hint: 'Desk job or classes + 4–6 gym/run sessions a week — most people who train are here' },
+  active: { factor: 1.725, label: 'Active', hint: 'On your feet most of the day (walking job, sport) + daily training' },
+  very: { factor: 1.9, label: 'Very active', hint: 'Physical labour or athlete training twice a day' },
 };
 export const GOAL: Record<Goal, { delta: number; label: string }> = {
   lose: { delta: -400, label: 'Lose fat' },

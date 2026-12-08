@@ -57,6 +57,14 @@ export async function addFoodLogs(inputs: NewLog[], date = toLocalDate()): Promi
 
 export const deleteFoodLog = (id: string) => db.foodLogs.delete(id);
 
+/** Corrects an entry's calories (e.g. to match its macros). */
+export async function updateFoodLogKcal(id: string, kcal: number) {
+  const row = await db.foodLogs.get(id);
+  if (!row) throw new Error('Not found');
+  if (!(kcal >= 0 && kcal <= 10000)) throw new Error('Calories out of range');
+  await db.foodLogs.update(id, { nutrients: { ...row.nutrients, kcal }, kcalRange: undefined });
+}
+
 export async function updateFoodLogQuantity(id: string, quantity: number) {
   const row = await db.foodLogs.get(id);
   if (!row) throw new Error('Not found');

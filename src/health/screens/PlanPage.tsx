@@ -8,6 +8,8 @@ import { MEAL_LABEL } from '../domain/types';
 import { allFoods } from '../services/food';
 import { dayTotal, getPlan, mealTotal, parseTypedPlan, readPlanWithGemini, removePlan, savePlan, type FoodPlan } from '../services/foodPlan';
 import { PlanImport } from '../components/PlanImport';
+import { CoachCard } from '../components/CoachCard';
+import { planGuidance } from '../domain/coach';
 import { Bar, NutrientList, PageHeader, Pill } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 
@@ -28,7 +30,7 @@ export function PlanPage() {
       <PageHeader title="Food plan" sub={draft ? 'Check it, then save' : saved ? saved.name : 'Upload your diet chart'} back="/health/me" />
       {draft ? (
         <>
-          <PlanView plan={draft} onChange={(p) => setDraft(p.days.length ? p : null)} targets={settings.targets} />
+          <PlanView plan={draft} onChange={(p) => setDraft(p.days.length ? p : null)} prefs={settings.profile.preferences} targets={settings.targets} />
           <div className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md gap-2 border-t border-border bg-surface px-4 pt-3 pb-5">
             <button onClick={() => setDraft(null)} className="min-h-13 flex-1 rounded-2xl bg-surface-2 font-semibold">
               Discard
@@ -64,7 +66,7 @@ export function PlanPage() {
         />
       ) : saved ? (
         <>
-          <PlanView plan={saved} onChange={(p) => void (p.days.length ? savePlan(p) : removePlan())} targets={settings.targets} />
+          <PlanView plan={saved} onChange={(p) => void (p.days.length ? savePlan(p) : removePlan())} prefs={settings.profile.preferences} targets={settings.targets} />
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => setImporting(true)} className="min-h-12 rounded-2xl bg-surface-2 text-sm font-semibold">
               Replace plan
@@ -86,7 +88,8 @@ export function PlanPage() {
   );
 }
 
-function PlanView({ plan, onChange, targets }: { plan: FoodPlan; onChange: (p: FoodPlan) => void; targets: NonNullable<ReturnType<typeof useSettings>>['targets'] }) {
+function PlanView({ plan, onChange, targets, prefs }: { plan: FoodPlan; onChange: (p: FoodPlan) => void; targets: NonNullable<ReturnType<typeof useSettings>>['targets']; prefs: string[] }) {
+  const foods = useLiveQuery(allFoods, []);
   const [di, setDi] = useState(0);
   const day = plan.days[Math.min(di, plan.days.length - 1)]!;
   const total = dayTotal(day);
@@ -118,7 +121,6 @@ function PlanView({ plan, onChange, targets }: { plan: FoodPlan; onChange: (p: F
         <p className="mt-2 text-xs text-muted">
           Carbs {fmt(total.carbs)} g · Fat {fmt(total.fat)} g · Fibre {fmt(total.fiber)} g
         </p>
-        {total.protein < targets.proteinMin * 0.9 ? <p className="mt-2 rounded-xl bg-[#FFF4E0] p-2.5 text-xs text-[#6A4300]">This plan is {Math.round(targets.proteinMin - total.protein)} g short of your protein target.</p> : null}
         <details className="mt-2">
           <summary className="cursor-pointer text-xs font-semibold text-accent">Vitamins & minerals in this plan</summary>
           <div className="mt-2.5">
@@ -126,6 +128,8 @@ function PlanView({ plan, onChange, targets }: { plan: FoodPlan; onChange: (p: F
           </div>
         </details>
       </section>
+
+      {foods ? <CoachCard title="Guidance for this plan" items={planGuidance(total, targets, foods, prefs)} date="" foods={foods} /> : null}
 
       {day.meals.map((m, mi) => (
         <section key={m.meal} className="card p-4">

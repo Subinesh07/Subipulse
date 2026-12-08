@@ -1,4 +1,10 @@
 # Changelog
+## Coach + accuracy checks — 2026-12-08
+- Coach on Today: paced through the day (no protein nagging at breakfast), with exact numbers from the food list and one-tap actions — protein gap with the leanest foods you can eat (respects vegetarian / vegan / no egg / nut allergy), calories over/under, sodium with its real sources, fibre, water, sleep, weekly vitamin & mineral gaps with the best foods, planned meals not logged.
+- One-tap fixes for logged entries: duplicates, calories that don't match the macros, implausibly large entries.
+- Real maintenance from your own weight trend + intake (needs 2+ weeks, 3+ weigh-ins, ~80% of days logged), with an option to set it as your target. Shown on Insights too.
+- Food plans get guidance (protein, calories, sodium, weakest vitamins/minerals, what to add).
+- Accuracy: reference-range tests for common dishes (kcal and protein per 100 g); activity levels re-described realistically and the default is now Moderate (×1.55) — "Active" overestimates for students/desk jobs.
 ## Training plan upload, no pre-filled details, upload fixes — 2026-12-08
 - Upload your own gym / running plan (PDF or photo via Gemini, or typed offline). The Train tab, Today card and run timer use it; until then a sample plan is shown.
 - No pre-filled personal details: name, food preferences, weight goal and starter meals are empty on a fresh install (and the old built-in ones are cleared once). Today asks you to set up your details. New optional goal-weight field.

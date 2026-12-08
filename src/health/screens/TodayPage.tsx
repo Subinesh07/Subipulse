@@ -12,7 +12,11 @@ import { addWater, setSleep, undoLastWater } from '../services/body';
 import { deleteFoodLog, updateFoodLogQuantity } from '../services/food';
 import { getPlan, logPlannedMeal, mealTotal, planDayForDate } from '../services/foodPlan';
 import { Bar, MacroCard, NutrientList, Ring, Stepper } from '../components/bits';
-import { useDay, useSettings } from '../components/useHealth';
+import { useDay, useRange, useSettings } from '../components/useHealth';
+import { CoachCard } from '../components/CoachCard';
+import { coach } from '../domain/coach';
+import { calcTargets, validDetails } from '../domain/targets';
+import { allFoods } from '../services/food';
 import { useShell } from './HealthShell';
 
 function greeting() {
@@ -30,6 +34,8 @@ export function TodayPage() {
   const [microsOpen, setMicrosOpen] = useState(false);
   const foodPlan = useLiveQuery(getPlan, []);
   const { days: planDays } = usePlanDays();
+  const recent = useRange(toLocalDate(), 28);
+  const foods = useLiveQuery(allFoods, []);
 
   if (!settings || !day) return <TodaySkeleton />;
   const t = settings.targets;
@@ -94,6 +100,42 @@ export function TodayPage() {
         <MacroCard name="Carbs" value={`${fmt(total.carbs)} g`} target={`${t.carbs} g`} color="var(--color-carbs)" pct={pct(total.carbs, t.carbs)} />
         <MacroCard name="Fat" value={`${fmt(total.fat)} g`} target={`${t.fat} g`} color="var(--color-fat)" pct={pct(total.fat, t.fat)} />
       </div>
+
+      {recent && foods ? (
+        <CoachCard
+          items={(() => {
+            const pr = settings.profile;
+            const details = { weightKg: pr.weightKg ?? undefined, heightCm: pr.heightCm ?? undefined, age: pr.age ?? undefined, sex: pr.sex, activity: pr.activity, goal: pr.goal };
+            const planDayFood = foodPlan ? planDayForDate(foodPlan, planDayFor(date)) : undefined;
+            return coach({
+              date,
+              hour: date === today ? new Date().getHours() : date < today ? 24 : 0,
+              logs: day.logs,
+              recentLogs: recent.logs,
+              targets: t,
+              foods,
+              preferences: pr.preferences,
+              goal: pr.goal,
+              waterMl: day.waterMl,
+              sleep: day.sleep,
+              weights: recent.weights,
+              plannedMeals: planDayFood?.meals.map((m) => ({ meal: m.meal, kcal: mealTotal(m).kcal })),
+              trainingType: plan.type,
+              formulaMaintenance: validDetails(details) ? calcTargets(details, t).tdee : undefined,
+            });
+          })()}
+          date={date}
+          foods={foods}
+          onEditLog={(id) => setEdit(day.logs.find((l) => l.id === id) ?? null)}
+          onLogPlanMeal={async (m) => {
+            const pm = foodPlan ? planDayForDate(foodPlan, planDayFor(date))?.meals.find((x) => x.meal === m) : undefined;
+            if (pm) {
+              await logPlannedMeal(pm, date);
+              toast('Logged as planned');
+            }
+          }}
+        />
+      ) : null}
 
       <Link to="/health/train" className="flex items-center gap-3 rounded-[1.4rem] bg-lime p-3.5 text-ink">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-ink text-lime">{plan.type === 'rest' ? <Moon size={20} /> : <span className="text-sm font-bold">D{plan.day}</span>}</span>

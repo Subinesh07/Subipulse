@@ -34,7 +34,7 @@ export const DEFAULT_PROFILE: Profile = {
   weightKg: null,
   age: null,
   sex: 'male',
-  activity: 'active',
+  activity: 'moderate',
   goal: 'maintain',
   autoTargets: true,
   preferences: [],
@@ -145,5 +145,9 @@ export async function clearOldPersonalDefaults() {
   const tRow = await db.settings.get('targets');
   const t = tRow?.value as Partial<Targets> | undefined;
   if (t && t.weightMin === 69 && t.weightMax === 70) await db.settings.put({ key: 'targets', value: { ...t, weightMin: 0, weightMax: 0 } });
+  // The old default activity ("Active", ×1.725) overestimates calories for most students and desk workers.
+  // If the details were never filled in, the user never chose it — use Moderate.
+  const p2 = (await db.settings.get('profile'))?.value as Partial<Profile> | undefined;
+  if (p2 && !p2.weightKg && p2.activity === 'active') await db.settings.put({ key: 'profile', value: { ...p2, activity: 'moderate' } });
   await db.settings.put({ key: 'defaultsCleared', value: true });
 }

@@ -40,7 +40,7 @@ test('profile details calculate targets', async ({ page }) => {
   await page.getByLabel('Height (cm)').fill('175');
   await page.getByLabel('Age').fill('22');
   await page.getByLabel('Age').blur();
-  await expect(page.getByText('2,830 kcal')).toBeVisible();
+  await expect(page.getByText('2,540 kcal').first()).toBeVisible();
   await expect(page.getByText('91–117 g').first()).toBeVisible();
 });
 

@@ -372,9 +372,9 @@ describe('accuracy', () => {
   it('profile details recalculate stored targets', async () => {
     const { setProfile, getProfile } = await import('./services/settings');
     await setProfile({ ...(await getProfile()), weightKg: 65, heightCm: 175, age: 22 });
-    expect((await getTargets()).kcal).toBe(2830);
+    expect((await getTargets()).kcal).toBe(2540);
     await setProfile({ ...(await getProfile()), autoTargets: false, weightKg: 80 });
-    expect((await getTargets()).kcal).toBe(2830);
+    expect((await getTargets()).kcal).toBe(2540);
   });
   it('upgrades old default saved meals to the corrected values', async () => {
     await db.savedMeals.put({ id: 'old', name: '2 boiled eggs', items: [{ name: 'Boiled egg', quantity: 2, unitLabel: '1 egg', nutrients: { ...ZERO, kcal: 156 } }], createdAt: '2026-11-01T00:00:00.000Z' });
@@ -483,6 +483,96 @@ describe('plan upload request', () => {
     const { readPlanWithGemini } = await import('./services/foodPlan');
     const fetchImpl = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
     await expect(readPlanWithGemini({ text: 'Breakfast: idli' }, 'key', 'gemini-3.5-flash-lite', { fetchImpl: fetchImpl as unknown as typeof fetch })).rejects.toMatchObject({ message: /Could not reach Google/, detail: 'TypeError: Failed to fetch' });
+  });
+});
+
+describe('accuracy against reference values (no exaggeration)', () => {
+  // kcal per 100 g, typical published ranges (USDA FNDDS Indian dishes / IFCT recipes / restaurant data)
+  const REF: [string, number, number][] = [
+    ['idli-homemade', 120, 150], ['plain-dosa-homemade', 150, 200], ['chapati-homemade', 270, 320], ['steamed-rice', 120, 140],
+    ['sambar-homemade', 50, 80], ['dal-toor-homemade', 85, 125], ['curd', 55, 70], ['boiled-egg', 140, 160], ['paneer', 250, 300],
+    ['chicken-biryani-homemade', 140, 190], ['chicken-biryani-hotel', 160, 210], ['parotta-hotel', 300, 360], ['medu-vada-hotel', 250, 300],
+    ['masala-dosa-hotel', 140, 175], ['chicken-curry-homemade', 120, 170], ['upma-homemade', 110, 150], ['banana', 85, 95],
+  ];
+  it.each(REF)('%s is within %i–%i kcal per 100 g', (id, lo, hi) => {
+    const f = FOODS.find((x) => x.id === id)!;
+    const per100 = (f.per.kcal / f.serving.grams) * 100;
+    expect(per100).toBeGreaterThanOrEqual(lo);
+    expect(per100).toBeLessThanOrEqual(hi);
+  });
+  it('protein per 100 g is not inflated', () => {
+    const p100 = (id: string) => { const f = FOODS.find((x) => x.id === id)!; return (f.per.protein / f.serving.grams) * 100; };
+    expect(p100('dal-toor-homemade')).toBeLessThan(6); // cooked dal ≈ 4–6 g / 100 g
+    expect(p100('chicken-curry-homemade')).toBeLessThan(14);
+    expect(p100('idli-homemade')).toBeLessThan(5.5);
+    expect(p100('boiled-egg')).toBeCloseTo(12.6, 1);
+  });
+});
+
+describe('coach', () => {
+  const base = async () => {
+    const { coach } = await import('./domain/coach');
+    return (over: Partial<Parameters<typeof coach>[0]>) =>
+      coach({ date: TODAY, hour: 14, logs: [], recentLogs: [], targets: DEFAULT_TARGETS, foods: FOODS, preferences: [], goal: 'maintain', waterMl: 2000, weights: [], ...over });
+  };
+  const log = (name: string, n: Partial<typeof ZERO>, extra: Partial<FoodLog> = {}): FoodLog => ({ id: crypto.randomUUID(), date: TODAY, meal: 'lunch', name, quantity: 1, unitLabel: '1 plate', nutrients: { ...ZERO, ...n }, source: 'search', createdAt: '2026-12-07T13:00:00.000Z', ...extra });
+
+  it('does not nag about protein in the morning, but suggests a fix in the evening with exact numbers', async () => {
+    const run = await base();
+    const logs = [log('Idli', { kcal: 600, protein: 15, carbs: 120, fat: 3 })];
+    expect(run({ hour: 9, logs }).some((c) => c.id === 'protein')).toBe(false);
+    const evening = run({ hour: 19, logs }).find((c) => c.id === 'protein')!;
+    expect(evening.title).toBe('82 g protein to go');
+    expect(evening.action).toMatchObject({ kind: 'add-foods', meal: 'dinner' });
+    // exact numbers from the food list
+    const a = evening.action as { items: { foodId: string; servings: number }[] };
+    const total = a.items.reduce((s2, it) => s2 + FOODS.find((f) => f.id === it.foodId)!.per.protein * it.servings, 0);
+    expect(evening.body).toContain(`= ${total >= 10 ? Math.round(total) : Math.round(total * 10) / 10} g protein`);
+  });
+  it('respects vegetarian and no-egg preferences in suggestions', async () => {
+    const run = await base();
+    const logs = [log('Rice', { kcal: 600, protein: 10, carbs: 130, fat: 2 })];
+    const veg = run({ hour: 19, logs, preferences: ['Vegetarian'] }).find((c) => c.id === 'protein')!;
+    expect(veg.body).not.toMatch(/egg|chicken/i);
+    const { allowedByPreferences } = await import('./domain/coach');
+    const egg = FOODS.find((f) => f.id === 'boiled-egg')!;
+    expect(allowedByPreferences(egg, ['Vegetarian'])).toBe(false);
+    expect(allowedByPreferences(egg, ['Vegetarian', '2 eggs daily'])).toBe(true);
+    expect(allowedByPreferences(FOODS.find((f) => f.id === 'curd')!, ['Vegan'])).toBe(false);
+    expect(allowedByPreferences(FOODS.find((f) => f.id === 'peanuts-roasted')!, ['Peanut allergy'])).toBe(false);
+  });
+  it('flags duplicates, impossible calories and huge entries as fixes', async () => {
+    const run = await base();
+    const a = log('Dosa', { kcal: 160, protein: 4, carbs: 26, fat: 4 }, { createdAt: '2026-12-07T08:00:00.000Z', meal: 'breakfast' });
+    const b = { ...a, id: 'dup', createdAt: '2026-12-07T08:01:00.000Z' };
+    const wrong = log('My cookie', { kcal: 900, protein: 2, carbs: 20, fat: 5 });
+    const huge = log('Biryani', { kcal: 3000, protein: 60, carbs: 400, fat: 120 });
+    const items = run({ logs: [a, b, wrong, huge] });
+    expect(items.slice(0, 3).every((c) => c.level === 'fix')).toBe(true);
+    expect(items.find((c) => c.id === 'dup-dup')!.action).toMatchObject({ kind: 'delete-log', logId: 'dup' });
+    expect(items.find((c) => c.id === `kcal-${wrong.id}`)!.action).toMatchObject({ kind: 'set-kcal', kcal: 133 });
+    expect(items.find((c) => c.id === `big-${huge.id}`)!.action).toMatchObject({ kind: 'edit-log' });
+  });
+  it('explains sodium with the actual sources', async () => {
+    const run = await base();
+    const items = run({ logs: [log('Hotel biryani', { kcal: 740, sodium: 1200 }), log('Parotta', { kcal: 330, sodium: 900 })] });
+    expect(items.find((c) => c.id === 'sodium')!.body).toContain('Hotel biryani (1,200 mg)');
+  });
+  it('estimates real maintenance from weight trend only with enough data', async () => {
+    const { maintenanceFromTrend } = await import('./domain/coach');
+    const days = Array.from({ length: 21 }, (_, k) => addDays(TODAY, -20 + k));
+    const logs = days.map((d) => log('Food', { kcal: 2500 }, { date: d }));
+    const weights = [0, 7, 14, 20].map((k, j) => ({ id: String(j), date: days[k]!, kg: 70 + 0.25 * (k / 7), createdAt: '' }));
+    const est = maintenanceFromTrend(TODAY, logs, weights, DEFAULT_TARGETS)!;
+    expect(est.kgPerWeek).toBeCloseTo(0.25, 2);
+    expect(est.maintenance).toBe(Math.round((2500 - (0.25 / 7) * 7700) / 10) * 10); // 2225
+    expect(maintenanceFromTrend(TODAY, logs.slice(0, 10), weights, DEFAULT_TARGETS)).toBeNull(); // too few logged days
+  });
+  it('gives plan guidance with additions from the food list', async () => {
+    const { planGuidance } = await import('./domain/coach');
+    const g = planGuidance({ ...ZERO, kcal: 1500, protein: 50, fiber: 10 }, DEFAULT_TARGETS, FOODS, []);
+    expect(g[0]!.id).toBe('p-protein');
+    expect(g.some((x) => x.id === 'p-kcal')).toBe(true);
   });
 });
 
