@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
-import { FileUp, Sparkles, Trash2, X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { fmt, pct } from '../domain/nutrition';
 import { MEAL_LABEL } from '../domain/types';
 import { allFoods } from '../services/food';
-import { dayTotal, getPlan, mealTotal, parseTypedPlan, pdfToBase64, readPlanWithGemini, removePlan, savePlan, type FoodPlan } from '../services/foodPlan';
-import { fileToBase64, VisionError } from '../services/vision';
+import { dayTotal, getPlan, mealTotal, parseTypedPlan, readPlanWithGemini, removePlan, savePlan, type FoodPlan } from '../services/foodPlan';
+import { PlanImport } from '../components/PlanImport';
 import { Bar, NutrientList, PageHeader, Pill } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 
@@ -48,7 +48,20 @@ export function PlanPage() {
           </div>
         </>
       ) : showImport ? (
-        <ImportPlan hasKey={!!settings.ai.geminiKey} apiKey={settings.ai.geminiKey} model={settings.ai.geminiModel} onRead={setDraft} onCancel={saved ? () => setImporting(false) : undefined} />
+        <PlanImport<FoodPlan>
+          what="diet chart"
+          hasKey={!!settings.ai.geminiKey.trim()}
+          placeholder={'Breakfast: 3 idli, sambar, 2 boiled eggs\nLunch: 1 cup rice, dal, poriyal, 150 g curd\nSnack: banana, 30 g peanuts\nDinner: 3 chapati, paneer butter masala'}
+          hint="Different menus per day? Start each with a day line, e.g. “Monday:” or “Mon/Thu:”. Offline reading only knows foods in the app's list."
+          readFile={(file, signal) => readPlanWithGemini({ file }, settings.ai.geminiKey, settings.ai.geminiModel, { signal })}
+          readText={(text, signal) => readPlanWithGemini({ text }, settings.ai.geminiKey, settings.ai.geminiModel, { signal })}
+          readOffline={async (text) => {
+            const r = parseTypedPlan(text, await allFoods());
+            return { plan: r.plan, problems: r.notFound.map((n) => `${n} (not in food list)`) };
+          }}
+          onRead={setDraft}
+          onCancel={saved ? () => setImporting(false) : undefined}
+        />
       ) : saved ? (
         <>
           <PlanView plan={saved} onChange={(p) => void (p.days.length ? savePlan(p) : removePlan())} targets={settings.targets} />
@@ -68,108 +81,6 @@ export function PlanPage() {
             </button>
           </div>
         </>
-      ) : null}
-    </div>
-  );
-}
-
-function ImportPlan({ hasKey, apiKey, model, onRead, onCancel }: { hasKey: boolean; apiKey: string; model: string; onRead: (p: FoodPlan) => void; onCancel?: () => void }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [notFound, setNotFound] = useState<string[]>([]);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  async function run(fn: (signal: AbortSignal) => Promise<FoodPlan>) {
-    setBusy(true);
-    setError(undefined);
-    setNotFound([]);
-    abortRef.current = new AbortController();
-    try {
-      onRead(await fn(abortRef.current.signal));
-    } catch (e) {
-      setError(e instanceof VisionError ? e.message : 'Could not read the plan. Try again, or paste it as text.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function readTyped() {
-    const r = parseTypedPlan(text, await allFoods());
-    setNotFound(r.notFound);
-    if (r.plan) onRead(r.plan);
-    else setError('No foods recognised. Use lines like “Breakfast: 3 idli, sambar”.');
-  }
-
-  return (
-    <div className="space-y-3">
-      <section className="card space-y-3 p-4">
-        <p className="text-sm font-semibold">Upload your diet chart</p>
-        <p className="text-xs text-muted">PDF, screenshot or a photo of a printed plan. Gemini reads it; every food is then calculated with the app's food list where possible.</p>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/pdf,image/*"
-          className="hidden"
-          aria-label="Plan file"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            void run(async (signal) => {
-              const file = f.type === 'application/pdf' ? await pdfToBase64(f) : await fileToBase64(f, 1600, 0.85);
-              return readPlanWithGemini({ file: { base64: file.base64, mimeType: file.mimeType } }, apiKey, model, { signal });
-            });
-          }}
-        />
-        <button disabled={!hasKey || busy} onClick={() => fileRef.current?.click()} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-ink font-bold text-lime disabled:opacity-40">
-          <FileUp size={18} /> Choose PDF or photo
-        </button>
-        {!hasKey ? <p className="text-xs text-muted">Needs your free Gemini key (Me → Photo AI). Without it, type the plan below.</p> : null}
-      </section>
-
-      <section className="card space-y-2.5 p-4">
-        <p className="text-sm font-semibold">Or paste / type it</p>
-        <textarea
-          aria-label="Plan text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={7}
-          placeholder={'Breakfast: 3 idli, sambar, 2 boiled eggs\nLunch: 1 cup rice, dal, poriyal, 150 g curd\nSnack: banana, 30 g peanuts\nDinner: 3 chapati, paneer butter masala'}
-          className="w-full rounded-2xl border border-border bg-surface-2 p-3 text-sm"
-        />
-        <p className="text-[11px] text-faint">Different menus per day? Start each with a day line, e.g. “Monday:” or “Mon/Thu:”.</p>
-        <div className="flex gap-2">
-          {hasKey ? (
-            <button disabled={busy || !text.trim()} onClick={() => void run((signal) => readPlanWithGemini({ text }, apiKey, model, { signal }))} className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink text-sm font-bold text-lime disabled:opacity-40">
-              <Sparkles size={16} /> Read with Gemini
-            </button>
-          ) : null}
-          <button disabled={busy || !text.trim()} onClick={() => void readTyped()} className="min-h-12 flex-1 rounded-2xl bg-surface-2 text-sm font-semibold disabled:opacity-40">
-            Read {hasKey ? 'offline' : 'plan'}
-          </button>
-        </div>
-      </section>
-
-      {busy ? (
-        <div role="status" className="card flex items-center justify-between p-4 text-sm">
-          <span>Reading your plan… (up to a minute for long PDFs)</span>
-          <button onClick={() => abortRef.current?.abort()} className="font-semibold text-accent">
-            Cancel
-          </button>
-        </div>
-      ) : null}
-      {error ? (
-        <p role="alert" className="rounded-2xl bg-[#FDECEA] p-3 text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-      {notFound.length ? <p className="rounded-2xl bg-[#FFF4E0] p-3 text-xs text-[#6A4300]">Not in the food list, skipped: {notFound.join(', ')}. Add them in Search → Create your own food, or use Gemini.</p> : null}
-      {onCancel ? (
-        <button onClick={onCancel} className="w-full py-2 text-sm font-semibold text-muted">
-          Keep current plan
-        </button>
       ) : null}
     </div>
   );

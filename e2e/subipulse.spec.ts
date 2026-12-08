@@ -1,15 +1,20 @@
 import { expect, test } from '@playwright/test';
 
-test('launcher → health → log a saved meal → see it on Today', async ({ page }) => {
+test('launcher → health starts empty and asks for details', async ({ page }) => {
   await page.goto('/#/');
+  await expect(page.getByText('Pick a department')).toBeVisible();
   await page.getByRole('link', { name: 'Open Health' }).click();
-  await page.getByRole('button', { name: 'Log food' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Log food' });
-  await sheet.getByRole('button', { name: 'Lunch' }).click();
-  await sheet.getByRole('button', { name: 'Add Hostel thali' }).click();
-  await expect(page.getByText('Hostel thali (rice, sambar, poriyal, rasam, curd)')).toBeVisible();
-  await page.reload();
-  await expect(page.getByText('Hostel thali (rice, sambar, poriyal, rasam, curd)')).toBeVisible();
+  await expect(page.getByText('Set up your details')).toBeVisible();
+  await expect(page.getByText(/Subinesh/)).toHaveCount(0);
+});
+
+test('training plan from typed text', async ({ page }) => {
+  await page.goto('/#/health/training-plan');
+  await page.getByLabel('Plan text').fill('Monday: Push day\nBench press 4x8-10\nTuesday: Easy run\nRun 25 min');
+  await page.getByRole('button', { name: 'Read plan' }).click();
+  await expect(page.getByText('4 × 8–10 reps')).toBeVisible();
+  await page.getByRole('button', { name: 'Save plan' }).click();
+  await expect(page.getByText('Your plan:')).toBeVisible();
 });
 
 test('search and log a food with servings', async ({ page }) => {
@@ -31,7 +36,7 @@ test('search and log a food with servings', async ({ page }) => {
 
 test('profile details calculate targets', async ({ page }) => {
   await page.goto('/#/health/me');
-  await page.getByLabel('Weight (kg)').fill('65');
+  await page.getByLabel('Weight (kg)', { exact: true }).fill('65');
   await page.getByLabel('Height (cm)').fill('175');
   await page.getByLabel('Age').fill('22');
   await page.getByLabel('Age').blur();

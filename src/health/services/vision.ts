@@ -197,7 +197,7 @@ export async function askGemini(parts: unknown[], apiKey: string, model: string,
             generationConfig: { responseMimeType: 'application/json', ...(thinking ? { thinkingConfig: thinking } : {}) },
           }),
         });
-      } catch {
+      } catch (err) {
         clearTimeout(timer);
         opts.signal?.removeEventListener('abort', onAbort);
         if (opts.signal?.aborted) throw new VisionError('Cancelled.', 'network', 'cancelled');
@@ -206,7 +206,13 @@ export async function askGemini(parts: unknown[], apiKey: string, model: string,
           lastDetail = `${m} → no answer in ${Math.round(Math.min(timeout, remaining) / 1000)} s`;
           break;
         }
-        throw new VisionError('No internet connection. Photo logging needs internet — search works offline.', 'network');
+        const why = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+        const big = JSON.stringify(parts).length > 4_000_000;
+        throw new VisionError(
+          big ? 'Could not send the file to Google — it may be too big. Try a smaller PDF or a screenshot of each page.' : 'Could not reach Google. Check the internet connection and try again.',
+          'network',
+          why,
+        );
       }
       clearTimeout(timer);
       opts.signal?.removeEventListener('abort', onAbort);

@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { addDays, lastNDates, parseDate, planDayFor, toLocalDate } from '../domain/dates';
 import { fmt, fmtAmount, pct, sumLogs } from '../domain/nutrition';
 import { MEALS, MEAL_LABEL, MICROS, type FoodLog } from '../domain/types';
-import { planDay } from '../data/plan';
+import { pickDay, usePlanDays } from '../services/trainingPlan';
 import { addWater, setSleep, undoLastWater } from '../services/body';
 import { deleteFoodLog, updateFoodLogQuantity } from '../services/food';
 import { getPlan, logPlannedMeal, mealTotal, planDayForDate } from '../services/foodPlan';
@@ -29,6 +29,7 @@ export function TodayPage() {
   const [sleepOpen, setSleepOpen] = useState(false);
   const [microsOpen, setMicrosOpen] = useState(false);
   const foodPlan = useLiveQuery(getPlan, []);
+  const { days: planDays } = usePlanDays();
 
   if (!settings || !day) return <TodaySkeleton />;
   const t = settings.targets;
@@ -36,7 +37,7 @@ export function TodayPage() {
   const left = Math.round(t.kcal - total.kcal);
   const today = toLocalDate();
   const week = lastNDates(addDays(today, 3), 7);
-  const plan = planDay(planDayFor(date));
+  const plan = pickDay(planDays, planDayFor(date));
   const glasses = Math.round(t.waterMl / 250);
 
   return (
@@ -45,13 +46,23 @@ export function TodayPage() {
         <div>
           <p className="text-[13px] text-muted">{parseDate(date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</p>
           <h1 className="display text-[26px] font-semibold">
-            {date === today ? `${greeting()}, ${settings.profile.name}` : 'Looking back'}
+            {date === today ? (settings.profile.name.trim() ? `${greeting()}, ${settings.profile.name.trim()}` : greeting()) : 'Looking back'}
           </h1>
         </div>
         <Link to="/" aria-label="All departments" className="flex h-11 w-11 items-center justify-center rounded-full bg-ink font-bold text-lime">
-          {settings.profile.name.slice(0, 1).toUpperCase()}
+          {settings.profile.name.trim().slice(0, 1).toUpperCase() || '•'}
         </Link>
       </header>
+
+      {!settings.profile.weightKg || !settings.profile.heightCm || !settings.profile.age ? (
+        <Link to="/health/me" className="card flex items-center justify-between gap-3 border-2 border-lime p-4">
+          <span>
+            <span className="block text-sm font-bold">Set up your details</span>
+            <span className="block text-xs text-muted">Enter your name, weight, height and age so your calorie and protein targets are calculated for you.</span>
+          </span>
+          <span className="shrink-0 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-lime">Set up</span>
+        </Link>
+      ) : null}
 
       <div className="flex gap-1" role="tablist" aria-label="Pick a day">
         {week.map((d) => {

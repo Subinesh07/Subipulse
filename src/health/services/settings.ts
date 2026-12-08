@@ -29,7 +29,7 @@ export interface Reminders {
 }
 
 export const DEFAULT_PROFILE: Profile = {
-  name: 'Subinesh',
+  name: '',
   heightCm: null,
   weightKg: null,
   age: null,
@@ -37,7 +37,7 @@ export const DEFAULT_PROFILE: Profile = {
   activity: 'active',
   goal: 'maintain',
   autoTargets: true,
-  preferences: ['No milk', '2 eggs daily', 'Hostel food', 'Indian dishes', 'Budget friendly', 'Homemade protein balls'],
+  preferences: [],
 };
 /** Fastest current model for reading a plate. Names change often — editable in Me → Photo AI. */
 export const DEFAULT_AI: AiSettings = { geminiKey: '', geminiModel: 'gemini-3.5-flash-lite' };
@@ -76,8 +76,9 @@ const targetsSchema = z.object({
   folate: z.number().min(0).max(2000),
   vitB12: z.number().min(0).max(50),
   vitD: z.number().min(0).max(150),
-  weightMin: z.number().min(30).max(200),
-  weightMax: z.number().min(30).max(200),
+  // 0 = no weight goal set
+  weightMin: z.number().min(0).max(250),
+  weightMax: z.number().min(0).max(250),
 }).refine((t) => t.proteinMax >= t.proteinMin && t.sleepMax >= t.sleepMin && t.weightMax >= t.weightMin, 'Max must be ≥ min');
 
 export const getTargets = () => get<Targets>('targets', DEFAULT_TARGETS);
@@ -87,7 +88,7 @@ export async function setTargets(t: Targets) {
 
 export const getProfile = () => get<Profile>('profile', DEFAULT_PROFILE);
 const profileSchema = z.object({
-  name: z.string().trim().min(1).max(40),
+  name: z.string().trim().max(40),
   heightCm: z.number().min(120).max(230).nullable(),
   weightKg: z.number().min(30).max(250).nullable(),
   age: z.number().int().min(14).max(90).nullable(),
@@ -125,4 +126,24 @@ export async function setAi(a: AiSettings) {
 export const getReminders = () => get<Reminders>('reminders', DEFAULT_REMINDERS);
 export async function setReminders(r: Reminders) {
   await set('reminders', z.object({ meals: z.boolean(), water: z.boolean(), sleep: z.boolean(), sleepTime: z.string().regex(/^\d{2}:\d{2}$/) }).parse(r));
+}
+
+const OLD_DEFAULT_PREFS = ['No milk', '2 eggs daily', 'Hostel food', 'Indian dishes', 'Budget friendly', 'Homemade protein balls'];
+
+/**
+ * Earlier versions came pre-filled with one person's details (name, food preferences, 69–70 kg goal).
+ * Clear them once so everything is entered by the user. Values the user changed are kept.
+ */
+export async function clearOldPersonalDefaults() {
+  if ((await db.settings.get('defaultsCleared'))?.value) return;
+  const profileRow = await db.settings.get('profile');
+  if (profileRow?.value) {
+    const p = profileRow.value as Partial<Profile>;
+    const prefsUnchanged = Array.isArray(p.preferences) && p.preferences.length === OLD_DEFAULT_PREFS.length && p.preferences.every((x, i) => x === OLD_DEFAULT_PREFS[i]);
+    await db.settings.put({ key: 'profile', value: { ...p, ...(p.name === 'Subinesh' ? { name: '' } : {}), ...(prefsUnchanged ? { preferences: [] } : {}) } });
+  }
+  const tRow = await db.settings.get('targets');
+  const t = tRow?.value as Partial<Targets> | undefined;
+  if (t && t.weightMin === 69 && t.weightMax === 70) await db.settings.put({ key: 'targets', value: { ...t, weightMin: 0, weightMax: 0 } });
+  await db.settings.put({ key: 'defaultsCleared', value: true });
 }

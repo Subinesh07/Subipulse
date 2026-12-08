@@ -309,7 +309,8 @@ export function parseTypedPlan(text: string, foods: readonly FoodItem[] = FOODS)
 
 /** Reads a PDF as base64 (no resizing). */
 export async function pdfToBase64(file: File): Promise<{ base64: string; mimeType: string }> {
-  if (file.size > 15 * 1024 * 1024) throw new VisionError('That PDF is over 15 MB. Send a smaller one or a photo of the plan.', 'parse');
+  // Google accepts up to 20 MB per request; base64 adds a third, so keep PDFs under ~12 MB.
+  if (file.size > 12 * 1024 * 1024) throw new VisionError('That PDF is over 12 MB. Send a smaller one, or screenshots of the pages.', 'parse');
   const buf = new Uint8Array(await file.arrayBuffer());
   let bin = '';
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));

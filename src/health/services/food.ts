@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { db } from '../data/db';
+import { clearOldPersonalDefaults } from './settings';
 import { FOODS } from '../data/foods';
 import { normalizeFood, type FoodItem } from '../data/foodTypes';
 import { toLocalDate } from '../domain/dates';
@@ -133,18 +134,23 @@ function seedMealItems(items: [string, number][]): SavedMealItem[] {
 }
 
 /**
- * First launch: saved meals matching Subinesh's food preferences.
+ * Fresh installs start with no saved meals (everything is the user's own).
  * On upgrade (new SEED_VERSION) the default meals are recalculated with the corrected food values;
  * meals the user created are never touched. Idempotent.
  */
 export async function seedDefaults() {
   const row = await db.settings.get('seeded');
   const version = row?.value === true ? 1 : typeof row?.value === 'number' ? row.value : 0;
+  await clearOldPersonalDefaults();
   if (version >= SEED_VERSION) return;
+  if (version === 0) {
+    await db.settings.put({ key: 'seeded', value: SEED_VERSION });
+    return;
+  }
   await db.transaction('rw', db.savedMeals, db.settings, async () => {
     for (const m of SEED_MEALS) {
       const existing = await db.savedMeals.where('name').equals(m.name).first();
-      if (version > 0 && !existing) continue; // user deleted a default meal: don't bring it back
+      if (!existing) continue; // only recalculates meals from older versions; never adds new ones
       await db.savedMeals.put({ id: existing?.id ?? crypto.randomUUID(), name: m.name, items: seedMealItems(m.items), createdAt: existing?.createdAt ?? now() });
     }
     await db.settings.put({ key: 'seeded', value: SEED_VERSION });

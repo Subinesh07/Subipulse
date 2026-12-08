@@ -5,6 +5,7 @@ import { Camera, ChevronRight, Scale } from 'lucide-react';
 import { Sheet, Skeleton } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { db } from '../data/db';
+import { usePlanDays } from '../services/trainingPlan';
 import { PLAN } from '../data/plan';
 import { lastNDates, parseDate, planDayFor, toLocalDate } from '../domain/dates';
 import { fmt, sumLogs } from '../domain/nutrition';
@@ -19,6 +20,7 @@ export function ProgressPage() {
   const today = toLocalDate();
   const [range, setRange] = useState<(typeof RANGES)[number]>(7);
   const data = useRange(today, range);
+  const { days: planDays } = usePlanDays();
   const settings = useSettings();
   const photoCount = useLiveQuery(() => db.photos.count(), []);
   const toast = useToast();
@@ -39,9 +41,13 @@ export function ProgressPage() {
   const sleepVals = days.map((d) => data.sleep.find((s) => s.date === d)?.hours ?? 0);
   const sleepLogged = sleepVals.filter((h) => h > 0);
   const avgSleep = sleepLogged.length ? sleepLogged.reduce((a, b) => a + b, 0) / sleepLogged.length : null;
-  const prs = personalRecords(data.sets, PLAN.flatMap((d) => d.items));
-  const wMin = Math.min(t.weightMin - 1, ...weights.map((w) => w.kg));
-  const wMax = Math.max(t.weightMax + 1, ...weights.map((w) => w.kg));
+  const prs = personalRecords(data.sets, [...planDays.flatMap((d) => d.items), ...PLAN.flatMap((d) => d.items)].filter((it, i, a) => a.findIndex((x) => x.id === it.id) === i));
+  const hasGoal = t.weightMax > 0;
+  const wMin = Math.min(...(hasGoal ? [t.weightMin - 1] : []), ...weights.map((w) => w.kg - 1));
+  const wMax = Math.max(...(hasGoal ? [t.weightMax + 1] : []), ...weights.map((w) => w.kg + 1));
+  const goalText = t.weightMin === t.weightMax ? `${t.weightMax} kg` : `${t.weightMin}–${t.weightMax} kg`;
+  // A single goal weight counts as reached within ±0.5 kg.
+  const inGoal = (kg: number) => kg >= t.weightMin - (t.weightMin === t.weightMax ? 0.5 : 0) && kg <= t.weightMax + (t.weightMin === t.weightMax ? 0.5 : 0);
 
   return (
     <div className="space-y-3">
@@ -69,9 +75,11 @@ export function ProgressPage() {
         {lastWeight ? (
           <p className="mt-1 text-sm font-bold">
             {lastWeight.kg} kg ·{' '}
-            <span className={lastWeight.kg >= t.weightMin && lastWeight.kg <= t.weightMax ? 'text-accent' : 'text-carbs'}>
-              {lastWeight.kg >= t.weightMin && lastWeight.kg <= t.weightMax ? `in your ${t.weightMin}–${t.weightMax} kg band` : `goal ${t.weightMin}–${t.weightMax} kg`}
-            </span>
+            {t.weightMax > 0 ? (
+              <span className={inGoal(lastWeight.kg) ? 'text-accent' : 'text-carbs'}>{inGoal(lastWeight.kg) ? `at your ${goalText} goal` : `goal ${goalText}`}</span>
+            ) : (
+              <span className="font-medium text-faint">set a goal weight in Me</span>
+            )}
           </p>
         ) : (
           <p className="mt-1 text-sm text-faint">No weigh-ins yet. Weigh in the morning, same time each week.</p>

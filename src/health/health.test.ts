@@ -71,9 +71,9 @@ describe('food logging', () => {
     await logQuick('snack', 'Tea stall bun', 220, 5, 0, 0, TODAY);
     await seedDefaults();
     await seedDefaults(); // idempotent
-    const meals = await db.savedMeals.toArray();
-    expect(meals).toHaveLength(4);
-    await logSavedMeal(meals.find((m) => m.name === '2 boiled eggs')!, 'breakfast', TODAY);
+    expect(await db.savedMeals.count()).toBe(0); // fresh installs start empty
+    const egg = await saveMeal('2 boiled eggs', [{ name: 'Boiled egg', quantity: 2, unitLabel: '1 large egg', nutrients: scaleNutrients(FOODS.find((f) => f.id === 'boiled-egg')!.per, 2) }]);
+    await logSavedMeal(egg, 'breakfast', TODAY);
     const logs = await db.foodLogs.where('date').equals(TODAY).toArray();
     expect(logs).toHaveLength(3);
     expect(Math.round(sumLogs(logs).kcal)).toBe(Math.round(dosa.per.kcal * 2 + 220 + 143));
@@ -255,9 +255,9 @@ describe('barcode', () => {
 });
 
 describe('settings & data', () => {
-  it('defaults come from the plan and validate edits', async () => {
-    expect(await getTargets()).toMatchObject({ proteinMin: 97, proteinMax: 125, weightMin: 69, weightMax: 70, sleepMin: 7 });
-    expect((await getProfile()).name).toBe('Subinesh');
+  it('starts without personal details and validates edits', async () => {
+    expect(await getTargets()).toMatchObject({ weightMin: 0, weightMax: 0, sleepMin: 7 });
+    expect(await getProfile()).toMatchObject({ name: '', preferences: [], weightKg: null, heightCm: null, age: null });
     await expect(setTargets({ ...DEFAULT_TARGETS, proteinMin: 150, proteinMax: 100 })).rejects.toThrow();
   });
   it('export never includes the API key; delete wipes all', async () => {
@@ -418,6 +418,74 @@ describe('micronutrients', () => {
   });
 });
 
+describe('no pre-filled personal details', () => {
+  it('clears the old built-in name, preferences and weight goal once, keeping user changes', async () => {
+    resetDbForTests();
+    await db.settings.bulkPut([
+      { key: 'profile', value: { name: 'Subinesh', heightCm: 172, preferences: ['No milk', '2 eggs daily', 'Hostel food', 'Indian dishes', 'Budget friendly', 'Homemade protein balls'] } },
+      { key: 'targets', value: { ...DEFAULT_TARGETS, weightMin: 69, weightMax: 70 } },
+      { key: 'seeded', value: 2 },
+    ]);
+    await seedDefaults();
+    expect(await getProfile()).toMatchObject({ name: '', heightCm: 172, preferences: [] });
+    expect(await getTargets()).toMatchObject({ weightMin: 0, weightMax: 0 });
+    // a name the user types later is never cleared again
+    await db.settings.put({ key: 'profile', value: { name: 'Subinesh', preferences: ['Veg'] } });
+    await seedDefaults();
+    expect(await getProfile()).toMatchObject({ name: 'Subinesh', preferences: ['Veg'] });
+  });
+});
+
+describe('training plans', () => {
+  it('reads a Gemini training plan into a 7-day week', async () => {
+    const { parseTrainingReply } = await import('./services/trainingPlan');
+    const plan = parseTrainingReply(JSON.stringify({ name: 'PPL', days: [
+      { day: 1, title: 'Push', type: 'strength', exercises: [{ name: 'Bench press', group: 'Chest', sets: 4, reps_min: 8, reps_max: 10, unit: 'reps' }, { name: 'Plank', group: 'Core', sets: 3, reps_min: 45, reps_max: 45, unit: 'sec' }] },
+      { day: 3, title: 'Easy run', type: 'run', exercises: [{ name: 'Run', sets: 1, reps_min: 25, reps_max: 25, unit: 'min' }] },
+      { day: 9, title: 'bad', exercises: [] },
+    ] }));
+    expect(plan.days).toHaveLength(7);
+    expect(plan.days[0]!.items[0]).toMatchObject({ name: 'Bench press', sets: 4, repsMin: 8, repsMax: 10, unit: 'reps', kind: 'strength' });
+    expect(plan.days[0]!.items[1]).toMatchObject({ unit: 'sec', kind: 'timed' });
+    expect(plan.days[2]).toMatchObject({ type: 'run', title: 'Easy run' });
+    expect(plan.days[1]!.type).toBe('rest');
+  });
+  it('reads a typed training plan offline', async () => {
+    const { parseTypedTraining } = await import('./services/trainingPlan');
+    const r = parseTypedTraining('Monday: Chest + triceps\nBench press 4x8-10\nLunges 3x12 each leg\nPlank 3x45 sec\nStretching\nDay 3: Cardio\nRun 25 min\nSunday: Rest');
+    expect(r.plan!.days[0]!.title).toBe('Chest + triceps');
+    expect(r.plan!.days[0]!.items.map((i) => [i.name, i.sets, i.repsMin, i.repsMax, i.unit])).toEqual([
+      ['Bench press', 4, 8, 10, 'reps'],
+      ['Lunges', 3, 12, 12, 'reps each'],
+      ['Plank', 3, 45, 45, 'sec'],
+    ]);
+    expect(r.problems[0]).toMatch(/Stretching/);
+    expect(r.plan!.days[2]).toMatchObject({ type: 'run' });
+    expect(r.plan!.days[2]!.items[0]).toMatchObject({ name: 'Run', repsMin: 25, unit: 'min' });
+    expect(r.plan!.days[6]!.type).toBe('rest');
+  });
+});
+
+describe('plan upload request', () => {
+  it('sends the PDF inline to Gemini and reads the reply', async () => {
+    const { readTrainingWithGemini } = await import('./services/trainingPlan');
+    let body: { contents: { parts: { inline_data?: { mime_type: string; data: string } }[] }[] } | undefined;
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      body = JSON.parse(init.body as string);
+      const reply = { days: [{ day: 1, title: 'Push', exercises: [{ name: 'Bench press', sets: 3, reps_min: 10, reps_max: 10, unit: 'reps' }] }] };
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }] }), { status: 200 });
+    });
+    const plan = await readTrainingWithGemini({ file: { base64: 'JVBERi0=', mimeType: 'application/pdf' } }, 'key', 'gemini-3.5-flash-lite', { fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(body!.contents[0]!.parts[1]!.inline_data).toEqual({ mime_type: 'application/pdf', data: 'JVBERi0=' });
+    expect(plan.days[0]!.items[0]!.name).toBe('Bench press');
+  });
+  it('explains a failed upload with the real reason', async () => {
+    const { readPlanWithGemini } = await import('./services/foodPlan');
+    const fetchImpl = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    await expect(readPlanWithGemini({ text: 'Breakfast: idli' }, 'key', 'gemini-3.5-flash-lite', { fetchImpl: fetchImpl as unknown as typeof fetch })).rejects.toMatchObject({ message: /Could not reach Google/, detail: 'TypeError: Failed to fetch' });
+  });
+});
+
 describe('food plans', () => {
   it('matches plan items to the food list only when confident', async () => {
     const { matchFood } = await import('./services/foodPlan');
@@ -497,7 +565,7 @@ describe('restore backup', () => {
     const r1 = await restoreBackup(backup);
     expect(r1.tables['food logs']).toBe(1);
     expect(await db.foodLogs.count()).toBe(1);
-    expect(await db.savedMeals.count()).toBe(4);
+    expect(await db.savedMeals.count()).toBe(0);
     expect((await db.sleep.toArray()).map((x) => x.hours)).toEqual([7]);
     expect((await getTargets()).kcal).toBe(2400);
     expect((await getAi()).geminiKey).toBe('phone-key');

@@ -49,15 +49,19 @@ describe('launcher', () => {
     renderAt('/');
     expect(await screen.findByRole('link', { name: 'Open Health' })).toBeInTheDocument();
     expect(screen.getAllByLabelText('Empty department slot')).toHaveLength(3);
-    expect(screen.getByText(/Hi Subinesh/)).toBeInTheDocument();
+    expect(screen.getByText('Pick a department')).toBeInTheDocument();
   });
 });
 
 describe('today', () => {
   it('logs a saved meal from the + sheet and updates totals', async () => {
+    const { saveMeal } = await import('../services/food');
+    const { FOODS } = await import('../data/foods');
+    const { scaleNutrients } = await import('../domain/nutrition');
+    await saveMeal('2 boiled eggs', [{ name: 'Boiled egg', quantity: 2, unitLabel: '1 large egg', nutrients: scaleNutrients(FOODS.find((f) => f.id === 'boiled-egg')!.per, 2) }]);
     const user = userEvent.setup();
     renderAt('/health');
-    expect(await screen.findByText(/Subinesh/)).toBeInTheDocument();
+    expect(await screen.findByText('Set up your details')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Log food' }));
     const sheet = await screen.findByRole('dialog', { name: 'Log food' });
     await user.click(within(sheet).getByRole('button', { name: 'Breakfast' }));
@@ -167,7 +171,7 @@ describe('train', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs).toHaveLength(7);
     await user.click(tabs[0]!);
-    expect(screen.getByText(/2027 plan/)).toBeInTheDocument();
+    expect(screen.getByText(/Sample plan/)).toBeInTheDocument();
     expect(screen.getByText('Dumbbell or barbell bench press')).toBeInTheDocument();
     await user.click(tabs[6]!);
     expect(screen.getAllByText(/Rest \/ relaxed walk/).length).toBeGreaterThan(0);
@@ -234,5 +238,17 @@ describe('food plan', () => {
     renderAt('/health');
     await user.click(await screen.findByRole('button', { name: 'All nutrients today' }));
     for (const label of ['Magnesium', 'Zinc', 'Vitamin A', 'Vitamin B12', 'Vitamin D', 'Folate']) expect(screen.getByText(label)).toBeInTheDocument();
+  });
+});
+
+describe('training plan upload', () => {
+  it('saves a typed plan and the Train tab uses it', async () => {
+    const { parseTypedTraining, saveTrainingPlan } = await import('../services/trainingPlan');
+    await saveTrainingPlan({ ...parseTypedTraining('Monday: Push day\nBench press 4x8-10').plan!, name: 'My PPL' });
+    const user = userEvent.setup();
+    renderAt('/health/train');
+    expect(await screen.findByText('My PPL')).toBeInTheDocument();
+    await user.click((await screen.findAllByRole('tab'))[0]!);
+    expect(screen.getByText('Bench press')).toBeInTheDocument();
   });
 });

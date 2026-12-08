@@ -12,7 +12,7 @@ export function Launcher() {
         <img src="./icons/icon-192.png" alt="" className="h-12 w-12 rounded-2xl" />
         <div>
           <p className="display text-2xl font-semibold">SubiPulse</p>
-          <p className="text-sm text-muted">Hi {profile?.name ?? 'Subinesh'} — pick a department</p>
+          <p className="text-sm text-muted">{profile?.name?.trim() ? `Hi ${profile.name.trim()} — pick a department` : 'Pick a department'}</p>
         </div>
       </header>
       <div className="grid grid-cols-2 gap-3">

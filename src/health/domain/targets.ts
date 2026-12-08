@@ -16,7 +16,7 @@ export interface BodyDetails {
 export const ACTIVITY: Record<Activity, { factor: number; label: string; hint: string }> = {
   light: { factor: 1.375, label: 'Light', hint: 'Desk job, 1–3 workouts a week' },
   moderate: { factor: 1.55, label: 'Moderate', hint: '3–5 workouts a week' },
-  active: { factor: 1.725, label: 'Active', hint: '6 workouts a week (your plan)' },
+  active: { factor: 1.725, label: 'Active', hint: '6 workouts a week' },
   very: { factor: 1.9, label: 'Very active', hint: 'Physical job + daily training' },
 };
 export const GOAL: Record<Goal, { delta: number; label: string }> = {

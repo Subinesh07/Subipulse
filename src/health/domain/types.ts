@@ -110,7 +110,7 @@ export interface Targets {
 }
 
 /**
- * Defaults: protein, weight and sleep come from the owner's 2027 training plan.
+ * Starting values until the user enters weight, height and age (then targets are calculated). No weight goal by default.
  * Micronutrients are general adult-male reference values (approx. ICMR-NIN 2020 / WHO). All editable.
  */
 export const DEFAULT_TARGETS: Targets = {
@@ -136,8 +136,8 @@ export const DEFAULT_TARGETS: Targets = {
   folate: 300,
   vitB12: 2.5,
   vitD: 15,
-  weightMin: 69,
-  weightMax: 70,
+  weightMin: 0,
+  weightMax: 0,
 };
 
 /** Every tracked nutrient beyond calories and macros, with its daily target. `limit` = stay under it. */

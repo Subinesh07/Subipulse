@@ -1,4 +1,8 @@
 # Changelog
+## Training plan upload, no pre-filled details, upload fixes — 2026-12-08
+- Upload your own gym / running plan (PDF or photo via Gemini, or typed offline). The Train tab, Today card and run timer use it; until then a sample plan is shown.
+- No pre-filled personal details: name, food preferences, weight goal and starter meals are empty on a fresh install (and the old built-in ones are cleared once). Today asks you to set up your details. New optional goal-weight field.
+- Upload fixes: a key that passes "Test key" is now saved immediately (before, it was only saved after tapping Save, so uploads said the key was missing). Upload screens show whether Gemini is connected, with a Set up button, and show Google's real reason when something fails. PDF limit 12 MB.
 ## Vitamins & minerals + food plans — 2026-12-08
 - 14 tracked nutrients beyond macros: fibre, potassium, calcium, iron, magnesium, zinc, vitamins A, C, D, B12, folate, plus sodium, sugar and saturated-fat limits. Every food in the list is calculated from ingredients (USDA / IFCT), with cooking losses for vitamin C and folate. Targets follow ICMR-NIN 2020. Photo AI, Gemini search and barcode labels fill them too.
 - Today: "Vitamins & minerals" card (lowest four) and full list; search shows a food's vitamins & minerals; insights show weekly averages for all.

@@ -4,7 +4,8 @@ import { ChevronLeft, Pause, Play, SkipForward } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useToast } from '@/components/ui/Toast';
 import { db } from '../data/db';
-import { easyRunSession, intervalSession, planDay } from '../data/plan';
+import { easyRunSession, intervalSession } from '../data/plan';
+import { pickDay, usePlanDays } from '../services/trainingPlan';
 import { logRun } from '../services/body';
 import { Ring, Stepper } from '../components/bits';
 
@@ -19,15 +20,21 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60
 
 export function RunPage() {
   const [params] = useSearchParams();
-  const day = Number(params.get('day')) === 5 ? 5 : 2;
-  const plan = planDay(day);
+  const dayParam = Number(params.get('day'));
+  const day = dayParam >= 1 && dayParam <= 7 ? dayParam : 2;
+  const { days: planDays } = usePlanDays();
+  const plan = pickDay(planDays, day);
+  const intervals = plan.type === 'intervals';
+  const planMinutes = plan.items.find((i) => i.unit === 'min');
   const navigate = useNavigate();
   const toast = useToast();
-  const lastEasy = useLiveQuery(() => db.runs.where('date').above('').filter((r) => r.planDay === 2 && r.completed).reverse().sortBy('date'), []);
-  const suggested = Math.min(30, Math.max(20, Math.round((lastEasy?.[0]?.durationSec ?? 1200) / 60)));
+  const lastEasy = useLiveQuery(() => db.runs.where('date').above('').filter((r) => r.planDay === day && r.completed).reverse().sortBy('date'), []);
+  const lo = planMinutes?.repsMin || 20;
+  const hi = planMinutes?.repsMax || 30;
+  const suggested = Math.min(hi, Math.max(lo, Math.round((lastEasy?.[0]?.durationSec ?? lo * 60) / 60)));
   const [minutes, setMinutes] = useState<number | null>(null);
   const [rounds, setRounds] = useState(4);
-  const phases = useMemo(() => (day === 5 ? intervalSession(rounds) : easyRunSession(minutes ?? suggested)), [day, rounds, minutes, suggested]);
+  const phases = useMemo(() => (intervals ? intervalSession(rounds) : easyRunSession(minutes ?? suggested)), [intervals, rounds, minutes, suggested]);
   const [pos, setPos] = useState({ idx: 0, left: phases[0]!.seconds });
   const idx = pos.idx;
   const left = pos.left;
@@ -95,7 +102,7 @@ export function RunPage() {
 
       {!started ? (
         <div className="mt-6 space-y-4 rounded-[1.5rem] bg-ink-2 p-4">
-          {day === 5 ? (
+          {intervals ? (
             <div className="flex items-center justify-between">
               <span className="text-sm">Fast intervals</span>
               <Stepper label="rounds" value={rounds} onChange={setRounds} min={1} max={8} format={(v) => `${v} ×`} />
@@ -106,7 +113,7 @@ export function RunPage() {
               <Stepper label="minutes" value={minutes ?? suggested} onChange={setMinutes} min={10} max={60} step={5} format={(v) => `${v} min`} />
             </div>
           )}
-          <p className="text-xs text-[#AEB8B1]">{day === 5 ? 'New to intervals? Start with fewer rounds.' : 'Add no more than 5 minutes every 1–2 weeks if recovery is good.'}</p>
+          <p className="text-xs text-[#AEB8B1]">{intervals ? 'New to intervals? Start with fewer rounds.' : 'Add no more than 5 minutes every 1–2 weeks if recovery is good.'}</p>
         </div>
       ) : null}
 
@@ -130,7 +137,7 @@ export function RunPage() {
           </li>
         ))}
       </ol>
-      {day === 5 ? <p className="mt-3 text-xs text-[#AEB8B1]">Then core: bird dog 2 × 8 each side, side plank 2 × 20–30 s — log them on the Train tab.</p> : null}
+      {intervals && day === 5 && !planDays.some((d) => d.items.some((i) => i.id.startsWith('u'))) ? <p className="mt-3 text-xs text-[#AEB8B1]">Then core: bird dog 2 × 8 each side, side plank 2 × 20–30 s — log them on the Train tab.</p> : null}
 
       <div className="mt-6 flex gap-2.5">
         {finished ? (

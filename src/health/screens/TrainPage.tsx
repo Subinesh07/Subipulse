@@ -5,7 +5,8 @@ import { Check, Lightbulb, Moon, Timer } from 'lucide-react';
 import { Sheet } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { db } from '../data/db';
-import { PLAN, PLAN_RULES, planDay, type PlanItem } from '../data/plan';
+import { PLAN_RULES, type PlanItem } from '../data/plan';
+import { pickDay, usePlanDays } from '../services/trainingPlan';
 import { planDayFor, toLocalDate } from '../domain/dates';
 import { lastSessionSummary, progressionHint, sessionsFor } from '../domain/training';
 import type { SetLog } from '../domain/types';
@@ -15,7 +16,8 @@ import { Bar, PageHeader, Stepper } from '../components/bits';
 export function TrainPage() {
   const today = toLocalDate();
   const [day, setDay] = useState(planDayFor(today));
-  const plan = planDay(day);
+  const { days: planDays, name: planName, custom } = usePlanDays();
+  const plan = pickDay(planDays, day);
   const sets = useLiveQuery(() => db.sets.toArray(), []);
   const toast = useToast();
   const [open, setOpen] = useState<{ item: PlanItem; index: number } | null>(null);
@@ -27,8 +29,15 @@ export function TrainPage() {
   return (
     <div className="space-y-3.5">
       <PageHeader title="Train" sub={`${isToday ? 'Today' : 'Viewing'} · Day ${day} of 7`} />
+      <Link to="/health/training-plan" className="flex items-center justify-between gap-2 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-sm">
+        <span className="min-w-0 truncate">
+          <span className="text-muted">{custom ? 'Your plan: ' : 'Sample plan · '}</span>
+          <b>{planName}</b>
+        </span>
+        <span className="shrink-0 text-xs font-semibold text-accent">{custom ? 'Change' : 'Upload yours'}</span>
+      </Link>
       <div className="flex gap-1" role="tablist" aria-label="Plan day">
-        {PLAN.map((d) => (
+        {planDays.map((d) => (
           <button key={d.day} role="tab" aria-selected={d.day === day} onClick={() => setDay(d.day)} className={`flex-1 rounded-2xl py-2 text-center ${d.day === day ? 'bg-ink text-white' : 'border border-border bg-surface text-muted'}`}>
             <span className="block text-[11px]">D{d.day}</span>
             <span className="block text-[10px] font-semibold">{d.short}</span>
@@ -65,7 +74,7 @@ export function TrainPage() {
 
       {plan.items.length > 0 ? (
         <section className="card p-4">
-          <p className="text-[13px] font-semibold text-muted">Exercises · from your 2027 plan</p>
+          <p className="text-[13px] font-semibold text-muted">Exercises</p>
           {plan.items.map((item) => {
             const done = todaySets.filter((s) => s.exerciseId === item.id);
             const hint = sets ? progressionHint(item, sets, today) : null;

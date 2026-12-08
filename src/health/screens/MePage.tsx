@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Bell, Download, ExternalLink, Grid2x2, KeyRound, Trash2, Upload, X } from 'lucide-react';
 import { Field, Sheet, Skeleton, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { DEFAULT_TARGETS, type Targets } from '../domain/types';
-import { PLAN_RULES } from '../data/plan';
 import { getPlan } from '../services/foodPlan';
+import { getTrainingPlan } from '../services/trainingPlan';
 import { getProfile, setAi, setProfile, setReminders, setTargets, type Reminders } from '../services/settings';
 import { ACTIVITY, GOAL, calcTargets, validDetails, type Activity, type Goal } from '../domain/targets';
 import { applyReminders, remindersSupported } from '../services/reminders';
@@ -19,15 +19,18 @@ import { useSettings } from '../components/useHealth';
 export function MePage() {
   const s = useSettings();
   const foodPlan = useLiveQuery(getPlan, []);
+  const training = useLiveQuery(getTrainingPlan, []);
   const toast = useToast();
   const [targetsOpen, setTargetsOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [params] = useSearchParams();
+  const [aiOpen, setAiOpen] = useState(params.get('ai') === '1');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [newPref, setNewPref] = useState('');
   const [name, setName] = useState('');
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [age, setAge] = useState('');
+  const [goalW, setGoalW] = useState('');
   const restoreRef = useRef<HTMLInputElement>(null);
   const [restoreMsg, setRestoreMsg] = useState<{ ok: boolean; text: string }>();
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
@@ -57,6 +60,7 @@ export function MePage() {
       setHeight(s.profile.heightCm ? String(s.profile.heightCm) : '');
       setWeight(s.profile.weightKg ? String(s.profile.weightKg) : '');
       setAge(s.profile.age ? String(s.profile.age) : '');
+      setGoalW(s.targets.weightMax > 0 ? String(s.targets.weightMax) : '');
     }
   }, [s?.profile.name, s?.profile.heightCm, s?.profile.weightKg, s?.profile.age]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -89,7 +93,7 @@ export function MePage() {
       <PageHeader title="Me" sub="Targets, plan & settings" right={<Link to="/" aria-label="All departments" className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-surface"><Grid2x2 size={20} /></Link>} />
 
       <section className="grid grid-cols-3 gap-2 rounded-[1.6rem] bg-ink p-4 text-center text-white">
-        <div><p className="text-xl font-bold">{t.weightMin}–{t.weightMax}</p><p className="text-[11px] text-[#B7C2BB]">kg goal</p></div>
+        <div><p className="text-xl font-bold">{t.weightMax > 0 ? (t.weightMin === t.weightMax ? t.weightMax : `${t.weightMin}–${t.weightMax}`) : '—'}</p><p className="text-[11px] text-[#B7C2BB]">kg goal</p></div>
         <div><p className="text-xl font-bold">{t.proteinMin}–{t.proteinMax}</p><p className="text-[11px] text-[#B7C2BB]">g protein</p></div>
         <div><p className="text-xl font-bold">{t.sleepMin}–{t.sleepMax}</p><p className="text-[11px] text-[#B7C2BB]">h sleep</p></div>
       </section>
@@ -97,7 +101,7 @@ export function MePage() {
       <section className="card space-y-3 p-4">
         <p className="text-[13px] font-semibold text-muted">Your details</p>
         <Field label="Name">
-          <input className={inputClass} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && saveProfile({ name: name.trim() })} />
+          <input className={inputClass} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => saveProfile({ name: name.trim() })} />
         </Field>
         <div className="grid grid-cols-3 gap-2">
           <Field label="Weight (kg)">
@@ -110,6 +114,19 @@ export function MePage() {
             <input className={inputClass} inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, ''))} onBlur={() => saveProfile({ age: numOrNull(age) })} />
           </Field>
         </div>
+        <Field label="Goal weight (kg)" hint="optional">
+          <input
+            className={inputClass}
+            inputMode="decimal"
+            value={goalW}
+            onChange={(e) => setGoalW(e.target.value.replace(/[^\d.]/g, ''))}
+            onBlur={async () => {
+              const g = goalW.trim() === '' ? 0 : Number(goalW);
+              if (g !== 0 && !(g >= 30 && g <= 250)) return toast('Goal weight must be 30–250 kg', 'error');
+              await setTargets({ ...t, weightMin: g, weightMax: g });
+            }}
+          />
+        </Field>
         <Choice label="Sex" value={p.sex} options={[['male', 'Male'], ['female', 'Female']]} onChange={(v) => saveProfile({ sex: v })} />
         <Choice label="Activity" value={p.activity} options={(Object.keys(ACTIVITY) as Activity[]).map((k) => [k, ACTIVITY[k].label])} onChange={(v) => saveProfile({ activity: v })} />
         <p className="-mt-1.5 text-xs text-faint">{ACTIVITY[p.activity].hint}</p>
@@ -175,13 +192,13 @@ export function MePage() {
         <span className="shrink-0 rounded-xl bg-surface-2 px-3 py-2 text-xs font-semibold">{foodPlan ? 'View' : 'Upload'}</span>
       </Link>
 
-      <section className="card p-4">
-        <p className="text-[13px] font-semibold text-muted">Training plan</p>
-        <Row k="Plan" v="2027 6-Day Athletic Plan" />
-        <Row k="Rest day" v="Sunday (Day 7)" />
-        <Row k="Review progress" v="Every 4 weeks" />
-        <p className="mt-2 text-xs text-faint">{PLAN_RULES.running}</p>
-      </section>
+      <Link to="/health/training-plan" className="card flex items-center justify-between gap-3 p-4">
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold text-muted">Training plan</span>
+          <span className="block truncate text-sm font-semibold">{training ? training.name : 'Sample 6-day plan — upload your own (PDF, photo or text)'}</span>
+        </span>
+        <span className="shrink-0 rounded-xl bg-surface-2 px-3 py-2 text-xs font-semibold">{training ? 'View' : 'Upload'}</span>
+      </Link>
 
       <section className="card p-4">
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted"><Bell size={15} /> Reminders</p>
@@ -341,7 +358,8 @@ function AiForm({ initialKey, initialModel, onSave }: { initialKey: string; init
         onClick={async () => {
           setTest({ state: 'busy' });
           const err = await testKey(key, model || initialModel);
-          setTest(err ? { state: 'bad', msg: err } : { state: 'ok', msg: 'Key and model work.' });
+          if (!err) await setAi({ geminiKey: key.trim(), geminiModel: model.trim() || initialModel }); // a working key is saved right away
+          setTest(err ? { state: 'bad', msg: err } : { state: 'ok', msg: 'Key works — saved. Photo AI, food search and plan upload are ready.' });
         }}
         className="min-h-12 w-full rounded-2xl border border-border font-semibold disabled:opacity-40"
       >
