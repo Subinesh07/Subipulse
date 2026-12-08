@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search as SearchIcon, Sparkles } from 'lucide-react';
+import { Check, Plus, Search as SearchIcon, Sparkles, X } from 'lucide-react';
 import { Field, Sheet, inputClass } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
 import { CATEGORY_LABEL, type FoodCategory, type FoodItem } from '../data/foodTypes';
@@ -9,7 +9,7 @@ import { toLocalDate } from '../domain/dates';
 import { fmt } from '../domain/nutrition';
 import { searchFoods, type FoodFilter } from '../domain/search';
 import { MEALS, MEAL_LABEL, ZERO, type Meal } from '../domain/types';
-import { allFoods, logFromFood, saveCustomFood } from '../services/food';
+import { allFoods, deleteFoodLog, logFromFood, saveCustomFood } from '../services/food';
 import { PageHeader, Pill, Stepper } from '../components/bits';
 import { useSettings } from '../components/useHealth';
 import { searchFoodsAI } from '../services/aiFoods';
@@ -38,6 +38,9 @@ export function SearchPage() {
   const [byGrams, setByGrams] = useState(false);
   const [grams, setGrams] = useState('');
   const [creating, setCreating] = useState(false);
+  /** Items added in this visit — the page stays open so a whole meal can be logged in one go. */
+  const [added, setAdded] = useState<{ logId: string; name: string; kcal: number; protein: number }[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
   const results = useMemo(() => (foods ? searchFoods(foods, q, cat) : []), [foods, q, cat]);
   const settings = useSettings();
   const hasKey = Boolean(settings?.ai.geminiKey);
@@ -85,7 +88,7 @@ export function SearchPage() {
       <label className="mb-2.5 flex min-h-13 items-center gap-2.5 rounded-2xl border border-border bg-surface px-3.5">
         <SearchIcon size={20} className="text-muted" />
         <span className="sr-only">Search foods</span>
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dosa, egg, biryani, paneer…" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
+        <input ref={inputRef} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Dosa, egg, biryani, paneer…" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
       </label>
       <div className="mb-3.5 flex gap-1.5 overflow-x-auto">
         {CATS.map((c) => (
@@ -213,13 +216,48 @@ export function SearchPage() {
                 void _id;
                 food = await saveCustomFood({ ...rest, id: sel.id.replace(/^ai-/, 'mine-ai-') });
               }
-              await logFromFood(food, factor, meal, date, byGrams && canGrams ? `${fmt(gramsNum)} g` : undefined);
-              toast(`${sel.name} added`);
-              navigate('/health');
+              const row = await logFromFood(food, factor, meal, date, byGrams && canGrams ? `${fmt(gramsNum)} g` : undefined);
+              setAdded((xs) => [...xs, { logId: row.id, name: sel.name, kcal: row.nutrients.kcal, protein: row.nutrients.protein }]);
+              toast(`${sel.name} added — search the next item`);
+              setSel(null);
+              setQ('');
+              inputRef.current?.focus();
             }}
             className="mt-3 min-h-13 w-full rounded-2xl bg-ink font-bold text-lime"
           >
-            Add to {MEAL_LABEL[meal]}
+            {added.length ? `Add to ${MEAL_LABEL[meal]} (${added.length + 1} items)` : `Add to ${MEAL_LABEL[meal]}`}
+          </button>
+          <button onClick={() => setSel(null)} className="mt-1.5 w-full py-2 text-sm font-semibold text-muted">
+            Cancel
+          </button>
+        </section>
+      ) : null}
+
+      {!sel && added.length ? (
+        <section aria-label="Added to this meal" className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md rounded-t-[1.75rem] border-t border-border bg-surface px-4 pt-3.5 pb-6 shadow-[0_-8px_24px_rgba(20,26,22,0.08)]">
+          <p className="flex items-center gap-1.5 text-sm font-bold">
+            <Check size={16} className="text-accent" /> {added.length} {added.length === 1 ? 'item' : 'items'} added to {MEAL_LABEL[meal]}
+            <span className="font-medium text-muted">· {fmt(added.reduce((a, x) => a + x.kcal, 0), 'kcal')} kcal · {fmt(added.reduce((a, x) => a + x.protein, 0))} g protein</span>
+          </p>
+          <div className="mt-2 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+            {added.map((x) => (
+              <span key={x.logId} className="flex items-center gap-1 rounded-full bg-surface-2 py-1 pr-1 pl-3 text-xs font-semibold">
+                {x.name}
+                <button
+                  aria-label={`Remove ${x.name}`}
+                  onClick={async () => {
+                    await deleteFoodLog(x.logId);
+                    setAdded((xs) => xs.filter((y) => y.logId !== x.logId));
+                  }}
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-muted"
+                >
+                  <X size={13} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <button onClick={() => navigate('/health')} className="mt-3 min-h-13 w-full rounded-2xl bg-ink font-bold text-lime">
+            Done
           </button>
         </section>
       ) : null}

@@ -99,6 +99,22 @@ describe('search', () => {
     await waitFor(async () => expect((await db.foodLogs.toArray())[0]).toMatchObject({ name: 'Idli (homemade)', quantity: 1.5, meal: 'dinner', date: '2026-12-07' }));
   });
 
+  it('adds several items to one meal before going back', async () => {
+    const user = userEvent.setup();
+    renderAt('/health/search?meal=lunch&date=2026-12-07');
+    const box = await screen.findByPlaceholderText(/Dosa, egg/);
+    for (const [q, name] of [['rice', /^Steamed rice/], ['sambar', /^Sambar \(homemade\)/], ['curd', /^Curd\s*Basics/]] as const) {
+      await user.type(box, q);
+      await user.click(await screen.findByRole('button', { name }));
+      await user.click(screen.getByRole('button', { name: /^Add to Lunch/ }));
+      await waitFor(() => expect(box).toHaveValue(''));
+    }
+    expect(await screen.findByText(/3 items added to Lunch/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove Curd' }));
+    await waitFor(async () => expect(await db.foodLogs.count()).toBe(2));
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
   it('filters by Hotel and logs by grams', async () => {
     const user = userEvent.setup();
     renderAt('/health/search?meal=lunch&date=2026-12-07');

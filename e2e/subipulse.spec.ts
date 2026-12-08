@@ -19,7 +19,13 @@ test('search and log a food with servings', async ({ page }) => {
   await page.getByRole('button', { name: 'More servings' }).click();
   await page.getByRole('button', { name: 'More servings' }).click();
   await page.getByRole('button', { name: 'Add to Breakfast' }).click();
+  await page.getByPlaceholder(/Dosa, egg/).fill('sambar');
+  await page.getByRole('button', { name: /^Sambar \(homemade\)/ }).click();
+  await page.getByRole('button', { name: /Add to Breakfast \(2 items\)/ }).click();
+  await expect(page.getByText('2 items added to Breakfast')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText(/^Idli/).first()).toBeVisible();
+  await expect(page.getByText(/^Sambar/).first()).toBeVisible();
   await expect(page.getByText('× 2')).toBeVisible();
 });
 

@@ -59,8 +59,7 @@ export function LogSheetBody({ meal, date, onMeal, onDone }: { meal: Meal; date:
                     aria-label={`Add ${m.name}`}
                     onClick={async () => {
                       await logSavedMeal(m, meal, date);
-                      toast(`${m.name} added to ${MEAL_LABEL[meal]}`);
-                      onDone();
+                      toast(`${m.name} added to ${MEAL_LABEL[meal]} — add more or close`);
                     }}
                     className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-lime"
                   >

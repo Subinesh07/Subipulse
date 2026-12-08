@@ -1,4 +1,7 @@
 # Changelog
+## Log a whole meal at once — 2026-12-08
+- Search stays open after adding: add rice, sambar, curd… one after another, see the running total, remove a wrong item, then tap Done.
+- Saved meals in the + sheet and barcode scanning also let you add several items in a row.
 ## Accurate nutrition — 2026-12-08
 - Food list rebuilt: every dish is calculated from its ingredients (USDA / IFCT 2017 values per 100 g), including cooking oil and salt. Generator: `scripts/build_foods.py`.
 - New categories **Homemade** and **Hotel** (hotel versions use more oil/ghee/butter and salt and bigger portions), plus Basics and Packaged.

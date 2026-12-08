@@ -23,6 +23,7 @@ export function BarcodePage() {
   const [msg, setMsg] = useState<string>();
   const [product, setProduct] = useState<PackagedFood | null>(null);
   const [servings, setServings] = useState(1);
+  const [addedCount, setAddedCount] = useState(0);
 
   async function find(c: string) {
     setBusy(true);
@@ -97,14 +98,22 @@ export function BarcodePage() {
             <button
               onClick={async () => {
                 await addFoodLog({ meal, name: product.brand ? `${product.name} (${product.brand})` : product.name, quantity: servings, unitLabel: product.servingLabel, nutrients: scaleNutrients(product.per, servings), source: 'barcode' }, date);
-                toast('Added');
-                navigate('/health');
+                toast('Added — scan the next item or tap Done');
+                setAddedCount((n) => n + 1);
+                setProduct(null);
+                setCode('');
+                setServings(1);
               }}
               className="min-h-13 w-full rounded-2xl bg-ink font-bold text-lime"
             >
               Add to {MEAL_LABEL[meal]}
             </button>
           </section>
+        ) : null}
+        {addedCount && !product ? (
+          <button onClick={() => navigate('/health')} className="min-h-13 w-full rounded-2xl bg-ink font-bold text-lime">
+            Done · {addedCount} added to {MEAL_LABEL[meal]}
+          </button>
         ) : null}
         <p className="text-center text-xs text-faint">Needs internet · data from the free Open Food Facts database</p>
       </div>
